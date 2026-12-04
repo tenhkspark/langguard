@@ -26,8 +26,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
-      - name: 単体試験（57本）
+      - name: 単体試験（59本）
         run: python -m unittest discover -s tests -v
+      - name: 速度の回帰防止（限界は実測の5〜20倍）
+        run: python bench.py --assert
       - name: 字表が読めること
         run: python langguard.py table
       - name: 混入した例は不合格（終了コード1）になること
