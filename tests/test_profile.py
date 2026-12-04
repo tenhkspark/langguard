@@ -15,6 +15,22 @@ import langguard  # noqa: E402
 from langguard import check, tune, load_profile  # noqa: E402
 
 
+class ProfileDedupTest(unittest.TestCase):
+    def test_same_word_is_not_written_twice(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "p.txt")
+            os.environ["LANGGUARD_PROFILE"] = path
+            try:
+                langguard.append_profile("word", ["报告"])
+                langguard.append_profile("word", ["报告"])
+                langguard.append_profile("word", ["报告", "问题"])
+            finally:
+                os.environ.pop("LANGGUARD_PROFILE", None)
+            lines = [l.strip() for l in open(path, encoding="utf-8") if l.strip()]
+            self.assertEqual(lines.count("word 报告"), 1)
+            self.assertIn("word 问题", lines)
+
+
 class ProfileTest(unittest.TestCase):
     def test_extra_word_makes_it_fail(self):
         text = "この文には报告が入っています。日本語の文が続きます。"

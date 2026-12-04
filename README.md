@@ -251,7 +251,7 @@ langguard は**モデルにもGPUにも依存しません**。検査は文字列
 
 ```bash
 $ python3 -m unittest discover -s tests -v
-Ran 59 tests in 0.3s
+Ran 63 tests in 0.26s
 OK
 ```
 

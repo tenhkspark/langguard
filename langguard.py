@@ -444,11 +444,20 @@ def default_profile_path() -> str:
 
 
 def append_profile(kind: str, values) -> str:
-    """プロファイルに1行足す。kind = word|char|allow|allow_char。"""
+    """プロファイルに1行足す。kind = word|char|allow|allow_char。同じ項目は二重に書かない。"""
     path = default_profile_path()
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-    with open(path, "a", encoding="utf-8") as f:
-        f.write(f"{kind} " + " ".join(values) + "\n")
+    existing = set()
+    if os.path.exists(path):
+        with open(path, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                parts = line.split()
+                if len(parts) >= 2:
+                    existing.add((parts[0], parts[1]))
+    new = [v for v in values if (kind, v) not in existing]
+    if new:
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(f"{kind} " + " ".join(new) + "\n")
     return path
 
 

@@ -37,8 +37,8 @@
 
 ```bash
 python3 langguard.py table                  # 字表が読めること（約2,400字）
-python3 -m unittest discover -s tests -v    # テスト一式（62件）
-python3 langguard.py text "わたしは入口で检查します。"   # 不合格（終了コード1）を自分の目で見る
+python3 -m unittest discover -s tests -v    # テスト一式（63件）
+python3 langguard.py text "わたしは入口で检查します。这个问题很重要。"   # 不合格（終了コード1が期待値。0なら何かおかしい）
 python3 bench.py --assert                   # 使っている時の速度（遅くなっていない）
 ```
 
@@ -49,8 +49,8 @@ python3 bench.py --assert                   # 使っている時の速度（遅�
    - モデルサーバを直に叩いている → `snippet openai`（system メッセージに1行）
    - Python から送っている → `snippet python`（`inject_language_line(payload)`）
    - エージェント自身の席 → `snippet hermes`（その席の system プロンプトに1行）
-   - 長い文脈（数万トークン以上）では `LANGGUARD_TAIL=1` も検討。末尾の system を受け付けないテンプレートがあるので、まず1往復で通ることを確かめる。
-2. **反映と確認**: フックを足したらゲートウェイを再起動し、**同じターミナル呼び出しの中で** `/v1/models` の200を待つ（待機をターンをまたぐと次の生成が落ちる）。確認は入口を入れる前と同じ1往復で `prompt_tokens` を比べる。差がゼロならフックは読まれていない。
+   - 長い文脈（数万トークン以上）では `LANGGUARD_TAIL=1` も検討。ただし**末尾の system を利用者の発言のように表示するクライアントがある**（実測: Hermes のデスクトップで、足した末尾行が利用者の発言として見えた）。受け付けないテンプレートもある。入れる前に、画面に余計な行が出ないことと、1往復が通ることを確かめる。
+2. **反映と確認**: フックを足したらゲートウェイを再起動し、**同じターミナル呼び出しの中で** `/v1/models` の200を待つ（待機をターンをまたぐと次の生成が落ちる）。再起動は短く、利用者の生成中を避ける（長い生成を抱えていると切れる）。確認は入口を入れる前と同じ1往復で `prompt_tokens` を比べる。差がゼロならフックは読まれていない。`/v1/models` が200でも本文が返るとは限らないので、1往復で本文も見る。
 3. **中国語が多く出るモデルなら、次の節（較正）を行う**。語はモデルごとに違うので、一般の語表だけでは足りない。
 4. **出口**: 生成物を検査する。
    ```bash
@@ -80,7 +80,7 @@ python3 bench.py --assert                   # 使っている時の速度（遅�
 3. **候補を出す（下見）**: `python3 langguard.py calibrate samples/`。何も書き換えない。候補が**日本語の語でない**ことを目で確かめる。
 4. **適用して前後を測る**: `python3 langguard.py calibrate samples/ --profile /tmp/test-profile.txt --apply`。まずテスト用のプロファイルに書く。`前` と `後` の数が出る。
 5. **ホールドアウトで確かめる**: 見本に使わなかった返答を `holdout/` に置き、`python3 langguard.py check holdout/ --quiet --profile /tmp/test-profile.txt`。注意→不合格は成功、逆は効きすぎ。
-6. **正常な日本語を壊していないか確かめる**: その人の日本語の文書と `python3 langguard.py check . --quiet` で新しい不合格が出ないこと。出たら `profile allow-word <語>` で外す。
+6. **正常な日本語を壊していないか確かめる**: その人の日本語の文書と、このリポジトリ（`python3 langguard.py check . --quiet`。**見本の `samples/` と `holdout/` は中国語を含むので外す**）で新しい不合格が出ないこと。出たら `profile allow-word <語>` で外す。
 7. **本番に移す**: 良ければ `profile add-word` で既定のプロファイル（`~/.hermes/langguard-profile.txt`）に足す。
 8. **出口を配線する**: `check` を pre-commit か CI に入れる（`snippet git-hook`）。Hermes なら `hermes_plugin/` をリンクして `plugins.enabled` に `langguard`。
 9. **報告する**: before/after の数、足した語、ホールドアウトの結果、残った限界（例: 繁体字は非対応）を並べる。語を足した理由は「その環境の実出力に N 回出た」で示す。
@@ -136,7 +136,7 @@ python3 bench.py --assert                   # 使っている時の速度（遅�
 - `litellm_hook.py` — LiteLLM の pre-call フック（薄い包み）。`hermes_plugin/` — Hermes の出口（書き換え）。
 - `bench.py` — 速度の実測と回帰防止。`snippets.py` — 雛形。
 - `data/simplified_only.txt` — 字表。`rebuild_data.py` — 字表の再生成（要ネットワーク）。
-- `tests/` — テスト一式（62件）。触ったら必ず通す。
+- `tests/` — テスト一式（63件）。触ったら必ず通す。
 
 ## 検証の合格条件
 
