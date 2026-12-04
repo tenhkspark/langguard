@@ -139,6 +139,26 @@ class OptionWiringTest(unittest.TestCase):
             self.assertTrue(os.path.exists(prof))
             self.assertIn("word 报告", open(prof, encoding="utf-8").read())
 
+    def test_bulk_check_parallel_matches_serial(self):
+        # 16本以上は並列、LANGGUARD_NO_POOL=1 は直列。結果（件数）が一致すること
+        with tempfile.TemporaryDirectory() as d:
+            for i in range(20):
+                with open(os.path.join(d, f"f{i}.md"), "w", encoding="utf-8") as f:
+                    f.write("日本語の文書です。" if i % 2 else "この文には问题が入っています。")
+            old = os.environ.pop("LANGGUARD_NO_POOL", None)
+            try:
+                par = self._run("check", d, "--quiet")
+                os.environ["LANGGUARD_NO_POOL"] = "1"
+                ser = self._run("check", d, "--quiet")
+            finally:
+                os.environ.pop("LANGGUARD_NO_POOL", None)
+                if old is not None:
+                    os.environ["LANGGUARD_NO_POOL"] = old
+            self.assertEqual(par[0], ser[0])
+            tail_par = par[1].strip().splitlines()[-1]
+            tail_ser = ser[1].strip().splitlines()[-1]
+            self.assertEqual(tail_par, tail_ser)
+
     def test_missing_path_is_usage_error(self):
         rc, out, err = self._run("check", "/no/such/file.md")
         self.assertEqual(rc, 2, out)

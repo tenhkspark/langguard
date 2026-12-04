@@ -127,6 +127,8 @@ def load_table(path: str = TABLE_PATH) -> frozenset:
 
 
 TABLE = load_table()
+_HAS_TARGET = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff0c]")
+_WORDS_SORTED = tuple(sorted(FUNC_WORDS, key=len, reverse=True))   # 行ごとに並べ直さない
 
 
 def _is_kanji(ch: str) -> bool:
@@ -235,6 +237,8 @@ def check(text: str, *, table: "frozenset | None" = None, extra_shared=(), fail_
         table = table - set(allow_chars)
     words_extra = tuple(extra_words)
     allow = tuple(allow_words)
+    if not _HAS_TARGET.search(text):        # 漢字も中国語の読点も無い（英語・コードだけ）→ 即 PASS
+        return Report("PASS", [], [], 0, {})
     body = text if keep_code else _strip_code(text)
     if ignore_quoted:
         for pat in _QUOTED_PATTERNS:
@@ -247,11 +251,13 @@ def check(text: str, *, table: "frozenset | None" = None, extra_shared=(), fail_
     simplified, words = [], []
     counts = {}
 
+    use_arr = table is TABLE                  # 既定の字表なら ord 引きの配列を使う
+    word_list = _WORDS_SORTED if not words_extra else tuple(sorted(FUNC_WORDS + words_extra, key=len, reverse=True))
     for i, line in enumerate(lines, 1):
         ctx = (raw_lines[i - 1] if i - 1 < len(raw_lines) else line).strip()[:160]
         # 日本語の引用（「」『』）の中は、他言語の語を引いているだけのことが多い→弱い証拠
         quoted = [False] * len(line)
-        for m in _QUOTE_SPAN.finditer(line):
+        for m in (_QUOTE_SPAN.finditer(line) if ("「" in line or "『" in line) else ()):
             for k in range(m.start(), m.end()):
                 quoted[k] = True
         # 1) 語単位のヒット（長い語を優先して重なりを消す）
@@ -261,7 +267,7 @@ def check(text: str, *, table: "frozenset | None" = None, extra_shared=(), fail_
         for aw in allow:
             if aw and aw in line_wo_allow:
                 line_wo_allow = line_wo_allow.replace(aw, "\u3000" * len(aw))
-        for w in sorted(FUNC_WORDS + words_extra, key=len, reverse=True):
+        for w in word_list:
             start = line_wo_allow.find(w)
             while start != -1:
                 if not any(taken[start:start + len(w)]):
@@ -504,6 +510,13 @@ def _iter_paths(paths):
             yield p
 
 
+def _check_one(job):
+    """並列検査の1件（トップレベルに置く: pickle できる必要がある）。"""
+    path, opts = job
+    with open(path, encoding="utf-8", errors="replace") as f:
+        return path, check(f.read(), **opts)
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(
         prog="langguard",
@@ -683,22 +696,33 @@ def main(argv=None) -> int:
         bad = rep.verdict == "FAIL" or (a.fail_on == "warn" and rep.verdict == "WARN")
         return 1 if bad else 0
 
-    results = []
-    worst = 0
-    for p in _iter_paths(a.paths):
-        try:
-            with open(p, encoding="utf-8", errors="replace") as f:
-                text = f.read()
-        except OSError as e:
-            print(f"skip {p}: {e}", file=sys.stderr)
-            continue
-        rep = check(text, extra_shared=extra, fail_hits=a.fail_hits,
-                    fail_ratio=a.fail_ratio, min_cjk=a.min_cjk, keep_code=a.keep_code,
-                    ignore_quoted=a.ignore_quoted,
-                    extra_words=pw, extra_chars=pc, allow_words=pa, allow_chars=pac,
-                    use_profile=False)
-        results.append((p, rep))
-        worst = max(worst, {"PASS": 0, "WARN": 1, "FAIL": 2}[rep.verdict])
+    paths = list(_iter_paths(a.paths))
+    opts = dict(extra_shared=extra, fail_hits=a.fail_hits, fail_ratio=a.fail_ratio,
+                min_cjk=a.min_cjk, keep_code=a.keep_code, ignore_quoted=a.ignore_quoted,
+                extra_words=pw, extra_chars=pc, allow_words=pa, allow_chars=pac,
+                use_profile=False)
+    rank = {"PASS": 0, "WARN": 1, "FAIL": 2}
+    results, worst = [], 0
+    # ファイルが多い時だけ並列化（少ない時はプロセス起動の方が高い）
+    use_pool = (a.cmd == "check" and len(paths) >= 16 and (os.cpu_count() or 1) > 1
+                and os.environ.get("LANGGUARD_NO_POOL", "") not in ("1", "true", "yes"))
+    if use_pool:
+        import concurrent.futures as cf
+        with cf.ProcessPoolExecutor(max_workers=min(8, os.cpu_count() or 1)) as ex:
+            for p, rep in ex.map(_check_one, [(p, opts) for p in paths]):
+                results.append((p, rep))
+                worst = max(worst, rank[rep.verdict])
+    else:
+        for p in paths:
+            try:
+                with open(p, encoding="utf-8", errors="replace") as f:
+                    text = f.read()
+            except OSError as e:
+                print(f"skip {p}: {e}", file=sys.stderr)
+                continue
+            rep = check(text, **opts)
+            results.append((p, rep))
+            worst = max(worst, rank[rep.verdict])
 
     if not results:
         print("検査できるファイルがありませんでした（パスを確認してください）", file=sys.stderr)
