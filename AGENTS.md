@@ -58,6 +58,10 @@ python3 -m unittest discover -s tests -v   # テスト一式（57件）が通る
 2. 恒久修正は `data/simplified_only.txt` と、`rebuild_data.py` 内の例外リスト `JA_EXCEPTIONS`（日本語でも使う常用外字）。足したら `python3 rebuild_data.py` で再生成し、`tests/` を通す。
 3. 閾値は `--fail-hits`（既定3）・`--fail-ratio`（既定0.01）・`--min-cjk`（既定100）。**短い文で閾値を下げない**（引用の誤爆が増える）。
 
+## 検出感度（実測・README の表が正本）
+
+清浄な段落100本で不合格0%。強い語は1語で不合格、弱い語・簡体字は1〜2点で注意、3点で不合格。薄く散る混入（1,000字あたり1箇所）は不合格60%・注意40%。自動で直るのは強い語と3点以上。薄い混入は `calibrate` で語を足す。
+
 ## 動く環境（推測を含む）
 
 モデル・GPU機種に依存しない。検査はCPUのみ、入口はOpenAI互換APIへの1行、出口の自動化だけHermes限定。トークン増分はトークナイザ次第（実測+102、BPEなら+200〜350の見込み＝推測）。末尾systemを受け付けないテンプレートでは `LANGGUARD_TAIL` を切る。詳細は README の「動く環境」。
