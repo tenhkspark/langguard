@@ -1,0 +1,52 @@
+name: 試験
+# 日本語の出力を日本語のまま保つ道具（langguard）の自動試験。
+# 単体試験・字表の読み込み・実例の判定を複数の Python で回す。
+# 注: ジョブIDは英数字のみ（GitHub の制約）。表示名は日本語にしてある。
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  unittest:
+    name: 単体試験
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            python: "3.9"    # 対応下限
+          - os: ubuntu-latest
+            python: "3.12"
+          - os: ubuntu-latest
+            python: "3.13"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: 単体試験（57本）
+        run: python -m unittest discover -s tests -v
+      - name: 字表が読めること
+        run: python langguard.py table
+      - name: 混入した例は不合格（終了コード1）になること
+        run: |
+          set +e
+          python langguard.py text "わたしは入口で检查します。这个问题很重要。"
+          rc=$?
+          set -e
+          if [ "$rc" -ne 1 ]; then
+            echo "期待: 終了コード1 / 実際: $rc" >&2
+            exit 1
+          fi
+      - name: 正常な例は合格（終了コード0）すること
+        run: |
+          set +e
+          python langguard.py text "日本語の文書を日本語のまま保つための道具です。"
+          rc=$?
+          set -e
+          if [ "$rc" -ne 0 ]; then
+            echo "期待: 終了コード0 / 実際: $rc" >&2
+            exit 1
+          fi

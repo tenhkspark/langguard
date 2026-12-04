@@ -1,0 +1,8 @@
+name: langguard
+version: 0.1.0
+requires_hermes: ">=0.20.0"
+description: "返答を送る前に日本語の表記を確かめ、中国語の語や簡体字が引用の外に混ざっていたら、日本語に直してから保存・表示する（短い返答は全文、長文・コード混じりは混入した行だけ）。transform_llm_output（hold_stream なし）なのでストリーミングは止まらない。判定と修正は langguard 本体（同じリポジトリ）を使う。"
+author: tenhkspark
+license: MIT
+provides_hooks:
+  - transform_llm_output
