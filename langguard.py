@@ -128,6 +128,15 @@ def load_table(path: str = TABLE_PATH) -> frozenset:
 
 TABLE = load_table()
 _HAS_TARGET = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff0c]")
+_FAST = {}          # 遅延コンパイル: {"chars": 正規表現, "words": 正規表現}
+
+
+def _fast_patterns():
+    """清浄判定用の1パス正規表現（字表の字か中国語の読み点／既知の語）。初回だけ作る。"""
+    if not _FAST:
+        _FAST["chars"] = re.compile("[" + re.escape("".join(sorted(TABLE)) + "，") + "]")
+        _FAST["words"] = re.compile("|".join(re.escape(w) for w in sorted(FUNC_WORDS, key=len, reverse=True)))
+    return _FAST["chars"], _FAST["words"]
 _WORDS_SORTED = tuple(sorted(FUNC_WORDS, key=len, reverse=True))   # 行ごとに並べ直さない
 
 
@@ -187,7 +196,7 @@ class Report:
         chars = " ".join(f"{c}x{n}" if n > 1 else c for c, n in
                          sorted(self.table_hits.items(), key=lambda kv: -kv[1]))
         return (f"{LABEL[self.verdict]}: {self.hits}件/強さ{self.weight} "
-                f"(中国語の字体={len(self.simplified)}, 中国語の語={len(self.words)}, 漢字={self.cjk})"
+                f"(中国語の字体={len(self.simplified)}, 中国語の語={len(self.words)}, 漢字={self.cjk if self.cjk >= 0 else '—'})"
                 + (f" [{chars}]" if chars else ""))
 
     def to_dict(self) -> dict:
@@ -195,7 +204,7 @@ class Report:
             "verdict": self.verdict,
             "hits": self.hits,
             "weight": self.weight,
-            "cjk": self.cjk,
+            "cjk": self.cjk if self.cjk >= 0 else None,
             "simplified": [{"char": h.text, "line": h.line_no, "context": h.context}
                            for h in self.simplified],
             "words": [{"word": h.text, "line": h.line_no, "context": h.context,
@@ -243,6 +252,13 @@ def check(text: str, *, table: "frozenset | None" = None, extra_shared=(), fail_
     if ignore_quoted:
         for pat in _QUOTED_PATTERNS:
             body = pat.sub(lambda m: "\u3000" * len(m.group(0)), body)
+    # 清浄なら行ループに入らずに返す（字表の字・読点・既知の語が1つも無い）。
+    # 追加された字・語（extra_/profile）がある時は、見逃しを避けるため今の経路のまま。
+    # 追加の字・語があれば無効（見逃す）。allow（除外）だけなら前置走査は上界なので有効。
+    if table is TABLE and not (extra_chars or words_extra):
+        _cls, _wds = _fast_patterns()
+        if not _cls.search(body) and not _wds.search(body):
+            return Report("PASS", [], [], -1, {})     # cjk=-1 は「数えていない」
     masked = _mask_exceptions(body)
     cjk = _cjk_len(masked)
 
@@ -524,10 +540,13 @@ def _iter_paths(paths):
 
 
 def _check_one(job):
-    """並列検査の1件（トップレベルに置く: pickle できる必要がある）。"""
+    """並列検査の1件（トップレベルに置く: pickle できる必要がある）。読めない時は None。"""
     path, opts = job
-    with open(path, encoding="utf-8", errors="replace") as f:
-        return path, check(f.read(), **opts)
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            return path, check(f.read(), **opts)
+    except OSError:
+        return path, None
 
 
 def main(argv=None) -> int:
@@ -711,6 +730,9 @@ def main(argv=None) -> int:
         import concurrent.futures as cf
         with cf.ProcessPoolExecutor(max_workers=min(8, os.cpu_count() or 1)) as ex:
             for p, rep in ex.map(_check_one, [(p, opts) for p in paths]):
+                if rep is None:
+                    print(f"skip {p}: 読めません", file=sys.stderr)
+                    continue
                 results.append((p, rep))
                 worst = max(worst, rank[rep.verdict])
     else:

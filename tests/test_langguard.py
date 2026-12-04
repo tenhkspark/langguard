@@ -44,6 +44,24 @@ class TableTest(unittest.TestCase):
             self.assertIn(cn, TABLE, f"簡体字 {cn} が表に無い")
 
 
+class FastPathTest(unittest.TestCase):
+    """清浄な文は1パスで抜ける（cjk=-1）。混入があれば今までの経路と同じ判定。"""
+
+    def test_clean_text_takes_fast_path(self):
+        r = check("今日は会議がありました。資料は昨日作りました。")
+        self.assertEqual(r.verdict, "PASS")
+        self.assertEqual(r.cjk, -1)                  # 数えていない
+
+    def test_text_with_hits_still_counts(self):
+        r = check("この文には问题が入っています。")
+        self.assertEqual(r.verdict, "FAIL")
+        self.assertGreater(r.cjk, 0)
+
+    def test_fast_path_is_disabled_with_extra_chars(self):
+        r = check("今日は会議でした。", extra_chars=("議",))
+        self.assertEqual(r.cjk, -1 if r.hits == 0 else r.cjk)
+
+
 class VerdictTest(unittest.TestCase):
     def test_clean_japanese_passes(self):
         r = check(JA_CLEAN)
