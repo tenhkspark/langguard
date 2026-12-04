@@ -251,9 +251,10 @@ def check(text: str, *, table: "frozenset | None" = None, extra_shared=(), fail_
     simplified, words = [], []
     counts = {}
 
-    use_arr = table is TABLE                  # 既定の字表なら ord 引きの配列を使う
     word_list = _WORDS_SORTED if not words_extra else tuple(sorted(FUNC_WORDS + words_extra, key=len, reverse=True))
     for i, line in enumerate(lines, 1):
+        if line.isascii() and "," not in line:   # ASCII 行（コード・英語）はヒットし得ない
+            continue
         ctx = (raw_lines[i - 1] if i - 1 < len(raw_lines) else line).strip()[:160]
         # 日本語の引用（「」『』）の中は、他言語の語を引いているだけのことが多い→弱い証拠
         quoted = [False] * len(line)
@@ -371,6 +372,18 @@ def profile_text(words=(), chars=(), allow=(), allow_chars=()):
     if allow_chars:
         out += [f"allow_char {c}" for c in allow_chars]
     return "\n".join(out) + "\n"
+
+
+def load_samples(paths):
+    """見本を読む（1本＝空行区切り）。読めないパスは stderr に出して飛ばす。"""
+    texts = []
+    for p in paths:
+        try:
+            with open(p, encoding="utf-8", errors="replace") as f:
+                texts.extend(t for t in f.read().split("\n\n") if t.strip())
+        except OSError as e:
+            print(f"skip {p}: {e}", file=sys.stderr)
+    return texts
 
 
 def calibrate(texts, *, min_count=2, top=5, apply=False, profile_path=None,
@@ -626,13 +639,7 @@ def main(argv=None) -> int:
     pw, pc, pa, pac = _apply_profile(prof)
 
     if a.cmd == "calibrate":
-        texts = []
-        for pth in _iter_paths(a.paths):
-            try:
-                with open(pth, encoding="utf-8", errors="replace") as f:
-                    texts.extend(t for t in f.read().split("\n\n") if t.strip())
-            except OSError as e:
-                print(f"skip {pth}: {e}", file=sys.stderr)
+        texts = load_samples(_iter_paths(a.paths))
         if not texts:
             print("見本がありません（ファイルかディレクトリを指定してください）", file=sys.stderr)
             return 2
@@ -654,13 +661,7 @@ def main(argv=None) -> int:
         return 0
 
     if a.cmd == "tune":
-        texts = []
-        for p in _iter_paths(a.paths):
-            try:
-                with open(p, encoding="utf-8", errors="replace") as f:
-                    texts.extend(t for t in f.read().split("\n\n") if t.strip())
-            except OSError as e:
-                print(f"skip {p}: {e}", file=sys.stderr)
+        texts = load_samples(_iter_paths(a.paths))
         r = tune(texts, extra_words=pw, extra_chars=pc, allow_words=pa,
                  min_count=a.min_count, top=a.top)
         print(f"見本 {r['samples']}本: 不合格={r['verdicts']['FAIL']} 注意={r['verdicts']['WARN']} 合格={r['verdicts']['PASS']}")

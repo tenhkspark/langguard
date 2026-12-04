@@ -96,20 +96,18 @@ def _pick_model(base: str) -> str:
     return name
 
 
-def _repair(text: str, model: str = "") -> str | None:
+def _post_chat(system: str, user: str, max_tokens: int, timeout: int, model: str) -> str | None:
+    """校正用の1往復（両方の直し方で共通）。失敗は None。"""
     base = (os.environ.get("LANGGUARD_REPAIR_BASE") or "http://127.0.0.1:4000/v1").rstrip("/")
     model = os.environ.get("LANGGUARD_REPAIR_MODEL") or model or _pick_model(base)
     body = {
         "model": model,
-        "messages": [
-            {"role": "system", "content": REPAIR_SYSTEM},
-            {"role": "user", "content": text},
-        ],
+        "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
         "temperature": 0.1,
         # このエンジンは既定で推論トークンが max_tokens を食い、content が空で返る。
         # 校正は思考不要なので切る（実測: thinking なしで 5倍速・本文が返る）。
         "chat_template_kwargs": {"thinking": False},
-        "max_tokens": min(8000, max(512, int(len(text) * 1.2) + 256)),
+        "max_tokens": max_tokens,
     }
     req = urllib.request.Request(
         f"{base}/chat/completions",
@@ -117,13 +115,18 @@ def _repair(text: str, model: str = "") -> str | None:
         headers={"Content-Type": "application/json"},
     )
     try:
-        with urllib.request.urlopen(req, timeout=20) as r:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
             data = json.loads(r.read().decode("utf-8", "replace"))
         out = (data.get("choices") or [{}])[0].get("message", {}).get("content") or ""
         return out.strip() or None
-    except Exception as exc:  # 直せない時は元の文を活かす
+    except Exception as exc:
         _log(f"repair-error {type(exc).__name__}: {exc}")
         return None
+
+
+def _repair(text: str, model: str = "") -> str | None:
+    return _post_chat(REPAIR_SYSTEM, text,
+                      min(8000, max(512, int(len(text) * 1.2) + 256)), 20, model)
 
 
 LINE_SYSTEM = (
@@ -137,33 +140,10 @@ MAX_REPAIR_LINES = 8          # 1ターンで直す行の上限（生成コス�
 
 def _repair_line(line: str, model: str = "") -> str | None:
     """1行だけ直す。返り値は1行（改行を含まない）か None。"""
-    base = (os.environ.get("LANGGUARD_REPAIR_BASE") or "http://127.0.0.1:4000/v1").rstrip("/")
-    model = os.environ.get("LANGGUARD_REPAIR_MODEL") or model or _pick_model(base)
-    body = {
-        "model": model,
-        "messages": [
-            {"role": "system", "content": LINE_SYSTEM},
-            {"role": "user", "content": line},
-        ],
-        "temperature": 0.1,
-        "chat_template_kwargs": {"thinking": False},
-        "max_tokens": min(1024, max(128, int(len(line) * 2) + 64)),
-    }
-    req = urllib.request.Request(
-        f"{base}/chat/completions",
-        data=json.dumps(body).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=8) as r:
-            data = json.loads(r.read().decode("utf-8", "replace"))
-        out = ((data.get("choices") or [{}])[0].get("message", {}).get("content") or "").strip()
-        if not out or "\n" in out:
-            return None
-        return out
-    except Exception as exc:
-        _log(f"line-repair-error {type(exc).__name__}: {exc}")
+    out = _post_chat(LINE_SYSTEM, line, min(1024, max(128, int(len(line) * 2) + 64)), 8, model)
+    if not out or "\n" in out:
         return None
+    return out
 
 
 def _fenced_lines(lines):
