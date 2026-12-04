@@ -606,7 +606,7 @@ def main(argv=None) -> int:
     sub.add_parser("table", help="字表の大きさを表示")
 
     s = sub.add_parser("snippet", help="配線の雛形を表示")
-    s.add_argument("target", nargs="?", choices=("litellm", "openai", "python", "git-hook", "hermes"),
+    s.add_argument("target", nargs="?", choices=("litellm", "openai", "python", "git-hook", "hermes", "ci", "client"),
                    help="対象（省略すると一覧）")
 
     a = ap.parse_args(argv)

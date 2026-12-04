@@ -118,6 +118,10 @@ python3 bench.py --assert                   # 使っている時の速度（遅�
 
 `hermes_plugin/` は `transform_llm_output`（hold_stream なし）で、ターン最後に1回だけ返答を走査し、不合格なら直した本文に置き換える。短い返答は全体、長文・コード混じりは混入した行だけを直して貼り戻す（行番号を保つため、langguard のコード除去は改行を残す）。有効化は `ln -s "$PWD/hermes_plugin" ~/.hermes/plugins/langguard` → `hermes config set plugins.enabled '[...,"langguard"]'`。CLI の一発実行（`hermes chat -q`）はこのフックを通らないので、動作確認は desktop か gateway のセッションで行う。
 
+## Hermes が無い環境では（出口）
+
+自動の書き換えは無いが、検査は置ける。確実さの順に: **CI**（`snippet ci`）→ **pre-commit**（`snippet git-hook`）→ **クライアントのラッパ**（`snippet client`、非ストリーミングのみ）→ **定期の一括走査** → 手で `text --fail-on warn`。`FAIL` は CI かコミットで止め、`WARN` は人に渡す。入口（a）は Hermes 無しでも必ず入れる。
+
 ## やってはいけないこと
 
 - **アプリ側のルールファイル（`AGENTS.md`、`CLAUDE.md`、リポジトリの README など）に「日本語で書け」と書くだけで済ませない。** 実測では、それだけでは出力の言語は変わらなかった。効かせるのは system プロンプトか入口のフック。

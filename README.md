@@ -42,7 +42,7 @@ $ pbpaste | python3 langguard.py text
 | `check <path...>` | ファイル・ディレクトリ（`.md` `.txt` `.rst` `.adoc`）を検査 |
 | `text "<文>"` | 1本だけ検査（省略するか `-` で標準入力） |
 | `prompt` | 入口に差し込む system 行を表示 |
-| `snippet <対象>` | 組み込みの雛形（`litellm` `openai` `python` `git-hook` `hermes`） |
+| `snippet <対象>` | 組み込みの雛形（`litellm` `openai` `python` `git-hook` `hermes` `ci` `client`） |
 | `profile <show/add-word/add-char/allow-word/allow-char>` | 環境ごとの追加語・字・除外語をプロファイルに書く |
 | `tune <path...>` | 実出力の見本から、まだ拾えていない候補語を頻度順に出す |
 | `calibrate <path...>` | 候補を出し、`--apply` でプロファイルに足して**前後の判定を実測**する（中国語が多いモデル向け） |
@@ -139,6 +139,18 @@ hermes plugins list | grep langguard
 - 設定: `LANGGUARD_HOME`（本体の場所）、`LANGGUARD_REPAIR_BASE`（既定 `http://127.0.0.1:4000/v1`）、`LANGGUARD_REPAIR_MODEL`（既定は**そのターンのモデル**。無ければゲートウェイの `/v1/models` の先頭。別のモデルで直す時だけ指定）、`LANGGUARD_PLUGIN_SKIP=1`、記録は `~/.hermes/logs/langguard-plugin.log`。
 - ほぼ中国語だけで書かれた返答（仮名が3字未満、または仮名が漢字の15%未満）は、意図した出力とみなして触りません。
 - 他のハーネス（OpenCode、Grok Build、自作スクリプト）には同じフックが無いので、成果物を `check` で検査する経路を使ってください。
+
+## Hermes が無い環境の出口（置けるところに全部置く）
+
+出口の**自動書き換え**は Hermes のフックだけだが、**検査**はどこにでも置ける。効きの確実さの順に、置けるところへ置く。
+
+1. **CI**（全員に効く。いちばん確実）: `python3 langguard.py snippet ci` をコピーして `.github/workflows/langguard.yml` に置く。リポジトリ全体を検査し、不合格でジョブが落ちる。
+2. **pre-commit**（手元。コミットを止められる）: `python3 langguard.py snippet git-hook`。ステージ済みの `.md`/`.txt` だけを見るので速い。
+3. **クライアントのラッパ**（アプリ内で自動。非ストリーミングのみ）: `python3 langguard.py snippet client`。応答を検査し、不合格なら入口の1行を足して1回だけ言い直す。ストリーミングで同じことをすると応答をバッファする必要があり、最初のトークンが遅くなるので**やらない**。
+4. **定期の一括走査**: cron / launchd / タスクスケジューラで `langguard.py check <文書のディレクトリ> --quiet` を回し、失敗を通知にする（成果物が増える環境向け）。
+5. **手で確かめる**: `pbpaste | python3 langguard.py text --fail-on warn`。外部のチャットや API の出力は入口が効かないので、これで拾う。
+
+Hermes が無い場合の限界: 不合格・注意は**人が直す**（自動の書き換えは無い）。`WARN` は提示に留め、`FAIL` を CI かコミットで止めるのが安全側。入口（a）は Hermes が無くても効くので、必ず入れる。
 
 ## ゲートウェイを使わない場合
 

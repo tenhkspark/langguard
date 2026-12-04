@@ -41,7 +41,7 @@ class CliTest(unittest.TestCase):
     def test_snippet_targets(self):
         rc, out = self._run("snippet")
         self.assertEqual(rc, 0)
-        for t in ("litellm", "openai", "python", "git-hook", "hermes"):
+        for t in ("litellm", "openai", "python", "git-hook", "hermes", "ci", "client"):
             self.assertIn(t, out)
         rc, out = self._run("snippet", "litellm")
         self.assertIn("callbacks", out)

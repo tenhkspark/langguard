@@ -57,10 +57,46 @@ HERMES = """# AI エージェントの席（Hermes など、SOUL や system を�
 # 全ハーネスに効かせたいなら LiteLLM の入口フック（snippet litellm）を使う。
 """
 
+
+CI = """# GitHub Actions（リポジトリの .github/workflows/langguard.yml）
+# リポジトリ全体の日本語の文書を検査し、不合格があればジョブを失敗させる。
+# langguard はタグで固定して取る（更新は手で）。
+name: 日本語の表記
+on: [push, pull_request]
+jobs:
+  langguard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: langguard
+        run: |
+          git clone --depth 1 --branch v0.3.0 https://github.com/tenhkspark/langguard.git /tmp/langguard
+          python3 /tmp/langguard/langguard.py check . --quiet
+"""
+
+CLIENT = """# クライアント側の出口（非ストリーミング）。Hermes が無い時の自動化。
+# 応答を検査し、不合格なら入口の1行を足して1回だけ言い直させる。
+from langguard import SYSTEM_LINE, check
+
+def ask(client, model, messages, **kw):
+    resp = client.chat.completions.create(model=model, messages=messages, **kw)
+    text = resp.choices[0].message.content or ""
+    if check(text).verdict != "FAIL":
+        return text
+    retry = [{"role": "system", "content": SYSTEM_LINE}] + list(messages)
+    resp = client.chat.completions.create(model=model, messages=retry, **kw)
+    return resp.choices[0].message.content or text
+"""
+
 SNIPPETS = {
     "litellm": LITELLM,
     "openai": OPENAI,
     "python": PYTHON,
     "git-hook": GIT_HOOK,
     "hermes": HERMES,
+    "ci": CI,
+    "client": CLIENT,
 }
