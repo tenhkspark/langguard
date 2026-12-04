@@ -4,11 +4,40 @@
 
 用語: **入口**＝生成の前に system プロンプトへ1行足すこと。**出口**＝生成されたテキストを検査し、必要なら直すこと。**数字の正本は `README.md`**（性能・検出感度・動く環境）。ここには写さない。
 
+## 読む順と忠実さ（最初にこれを守る）
+
+**端折って読むと失敗する。** このリポジトリは小さく、全部読んでも数分。指示を受けたら、まず次を順に読む（README の一部だけ、コードの一部だけで始めない）。
+
+1. `README.md` — 何をする道具か、どこに何を入れるか（a/b/c）、性能と検出感度の実測。
+2. `AGENTS.md`（この文書）— 手順、判定の読み方、禁止事項。
+3. `BENCH.md` — 実測のベンチと再現手順（数字の期待値）。
+4. `CHANGELOG.md` — どの版で何が変わったか（古い記事との食い違いをここで解く）。
+5. `langguard.py --help` と各サブコマンドの `--help` — 実際の引数（README の表より厳密）。
+6. `snippets.py`（雛形の中身）、`litellm_hook.py`、`hermes_plugin/__init__.py`、`tests/` — 振る舞いの正本。
+
+読んだら、**できるだけ忠実に再現する**。
+
+- コマンド、環境変数の名前、ファイルの置き方、終了コードは、この文書と README のとおりに使う。独自の名前に言い換えない。
+- 変える必要がある時は、**変えた理由と差分を先に書き、報告にも残す**（例: 「LiteLLM が無いので `snippet openai` を使い、system に1行足した」）。
+- 数字で確かめる（`prompt_tokens` の増分、`bench.py --assert`、`check` の件数）。確かめずに「入れた」と報告しない。
+
+**環境の違いは柔軟かつ合理的に吸収する。** このリポジトリの実測は1台の機械（Apple Silicon の Mac）のもの。Spark でも、他の GPU でも、GPU 無しでも動くが、次の5点を最初に判定して、合う雛形と経路を選ぶ。
+
+1. **入口の形**: OpenAI 互換のゲートウェイ（LiteLLM など）があるか → `snippet litellm`。無ければモデルサーバ直か、クライアントの system に1行（`snippet openai` / `snippet python`）。
+2. **ハーネス**: Hermes か、それ以外か。出口の自動化（書き換え）は Hermes の `transform_llm_output` だけ。他は `check` を CI / pre-commit / チケット処理に入れる。
+3. **Python**: 3.9 以上か。標準ライブラリだけなので、追加の依存は要らない。
+4. **置き場所**: クローンした場所を `LANGGUARD_HOME` で指す（README の雛形はこの変数を使う）。絶対パスを各所に直書きしない。
+5. **chat template**: 末尾の system を受け付けるか。受け付けない（一部の Qwen / Llama 系）なら `LANGGUARD_TAIL` を使わない。まず1往復で確認する。
+
+環境ごとの性能差（トークナイザ、生成速度、GPU）は **推測で埋めず、その環境で1回測る**（`bench.py` と、同じ1往復の `prompt_tokens`）。測れない時は「未測」と報告に書く。
+
+判断に迷って止まる時は、**利用者に1つだけ具体的に聞く**（例: 「ゲートウェイは LiteLLM ですか。モデルサーバはどこですか」）。勝手に別の道具（別の言語判定ライブラリ等）を足して代替しない。
+
 ## 最初にやること
 
 ```bash
 python3 langguard.py table                  # 字表が読めること（約2,400字）
-python3 -m unittest discover -s tests -v    # テスト一式（59件）
+python3 -m unittest discover -s tests -v    # テスト一式（62件）
 python3 langguard.py text "わたしは入口で检查します。"   # 不合格（終了コード1）を自分の目で見る
 python3 bench.py --assert                   # 使っている時の速度（遅くなっていない）
 ```
@@ -103,7 +132,7 @@ python3 bench.py --assert                   # 使っている時の速度（遅�
 - `litellm_hook.py` — LiteLLM の pre-call フック（薄い包み）。`hermes_plugin/` — Hermes の出口（書き換え）。
 - `bench.py` — 速度の実測と回帰防止。`snippets.py` — 雛形。
 - `data/simplified_only.txt` — 字表。`rebuild_data.py` — 字表の再生成（要ネットワーク）。
-- `tests/` — テスト一式（59件）。触ったら必ず通す。
+- `tests/` — テスト一式（62件）。触ったら必ず通す。
 
 ## 検証の合格条件
 

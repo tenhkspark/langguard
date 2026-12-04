@@ -185,7 +185,7 @@ $ python3 langguard.py text "この文には报告が入っています。"
 
 > このリポジトリの langguard を使って、うちの日本語の応答から他の言語の混入を減らして。入口はゲートウェイのフック、出口は返答の検査で。
 
-エージェント向けの要点:
+エージェント向けの要点（読む順と環境差の吸収は [`AGENTS.md`](AGENTS.md) の冒頭「読む順と忠実さ」）:
 
 - まず `python3 langguard.py prompt` で system 行をとり、依頼の入口に付ける（`snippet litellm` などが雛形を出す）。
 - 生成物は `check` で検査し、`--json` の `verdict` を見て直す。終了コードで CI に繋げる。
