@@ -571,7 +571,7 @@ def main(argv=None) -> int:
     c.add_argument("--json", action="store_true", help="機械可読の結果を出す")
     c.add_argument("--fail-hits", type=int, default=DEFAULT_FAIL_HITS, help="何ヒットで不合格にするか（既定3）")
     c.add_argument("--fail-ratio", type=float, default=DEFAULT_FAIL_RATIO, help="ヒット数/漢字数の比でも不合格（既定0.01）")
-    c.add_argument("--min-cjk", type=int, default=MIN_CJK, help="比を見る最小の漢字数（既定20）")
+    c.add_argument("--min-cjk", type=int, default=MIN_CJK, help=f"比を見る最小の漢字数（既定{MIN_CJK}）")
     c.add_argument("--extra-shared", action="append", default=[],
                    help="日本語でも使う字を1行1字で足す（誤検出の除外）")
     c.add_argument("--keep-code", action="store_true", help="コードブロックも走査する")
@@ -581,6 +581,8 @@ def main(argv=None) -> int:
                    help="warn を付けると「注意」でも終了コード1")
     c.add_argument("--profile", help="環境プロファイル（既定: LANGGUARD_PROFILE か ~/.hermes/langguard-profile.txt。あれば自動で読む）")
     c.add_argument("--no-profile", action="store_true", help="環境プロファイルを読まない")
+    c.add_argument("--exclude", action="append", default=[], metavar="TEXT",
+                   help="パスにこの文字列を含むファイルを飛ばす（例: --exclude samples）。複数指定可")
 
     t = sub.add_parser("text", help="文字列を検査")
     t.add_argument("text", nargs="?")
@@ -683,7 +685,7 @@ def main(argv=None) -> int:
         if a.apply:
             print(f"採用: {' '.join(r['applied'])} -> {r['profile']}")
             print(f"後 不合格={af['FAIL']} 注意={af['WARN']} 合格={af['PASS']}")
-            print("次: 別の見本（ホールドアウト）で check して、合格が増え・正常な日本語が壊れていないことを確かめる")
+            print("次: ホールドアウトで check。注意→不合格（または不合格が増える）なら検出が強くなった。正常な日本語で新しい不合格が出ないことも確かめる")
         else:
             print("適用するには --apply を付ける（付けなければ何も書き換えない）")
         return 0
@@ -725,7 +727,8 @@ def main(argv=None) -> int:
         bad = rep.verdict == "FAIL" or (a.fail_on == "warn" and rep.verdict == "WARN")
         return 1 if bad else 0
 
-    paths = list(_iter_paths(a.paths))
+    paths = [p for p in _iter_paths(a.paths)
+             if not any(x and x in p for x in getattr(a, "exclude", []) or [])]
     opts = dict(extra_shared=extra, fail_hits=a.fail_hits, fail_ratio=a.fail_ratio,
                 min_cjk=a.min_cjk, keep_code=a.keep_code, ignore_quoted=a.ignore_quoted,
                 extra_words=pw, extra_chars=pc, allow_words=pa, allow_chars=pac,

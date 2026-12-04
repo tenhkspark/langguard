@@ -115,6 +115,19 @@ class OptionWiringTest(unittest.TestCase):
             self.assertEqual(on[0], 1, on[1])        # 語で不合格
             self.assertEqual(off[0], 0, off[1])      # プロファイル無効（簡体字1字＝注意）
 
+    def test_exclude_skips_samples(self):
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, "samples"))
+            with open(os.path.join(d, "clean.md"), "w", encoding="utf-8") as f:
+                f.write("日本語の文書です。")
+            with open(os.path.join(d, "samples", "bad.md"), "w", encoding="utf-8") as f:
+                f.write("この文には问题が入っています。")
+            rc_all, out_all, _ = self._run("check", d, "--quiet")
+            rc_ex, out_ex, _ = self._run("check", d, "--quiet", "--exclude", "samples")
+            self.assertEqual(rc_all, 1, out_all)          # 見本は不合格
+            self.assertEqual(rc_ex, 0, out_ex)            # 外すと合格
+            self.assertIn("1本", out_ex)
+
     def test_calibrate_dry_run_does_not_write(self):
         with tempfile.TemporaryDirectory() as d:
             samp = os.path.join(d, "s.txt")

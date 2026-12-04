@@ -197,9 +197,10 @@ $ python3 langguard.py text "この文には报告が入っています。"
 
 > このリポジトリの langguard を使って、うちの日本語の応答から他の言語の混入を減らして。入口はゲートウェイのフック、出口は返答の検査で。
 
-エージェント向けの要点（読む順と環境差の吸収は [`AGENTS.md`](AGENTS.md) の冒頭「読む順と忠実さ」）:
+エージェント向けの要点（読む順・環境差・人の判断が要る操作は [`AGENTS.md`](AGENTS.md) の冒頭）:
 
-- まず `python3 langguard.py prompt` で system 行をとり、依頼の入口に付ける（`snippet litellm` などが雛形を出す）。
+- まず [`AGENTS.md`](AGENTS.md) を最後まで読み、README と `--help` を突き合わせる。読んだ証拠を1行で報告に書く（端折ると失敗する）。
+- 入口は、LiteLLM なら `snippet litellm`、それ以外は `python3 langguard.py prompt` の1行（`litellm_settings` は触らない）。
 - 生成物は `check` で検査し、`--json` の `verdict` を見て直す。終了コードで CI に繋げる。
 - 中国語が多く出るモデルなら、実出力を `samples/` に集めて `calibrate` で語を足す（順序は [`AGENTS.md`](AGENTS.md) の「中国語が多く出るモデルの環境」）。
 - 誤検出が出たら `--extra-shared` で除く。恒久修正は `rebuild_data.py` と `data/simplified_only.txt`。
@@ -251,7 +252,7 @@ langguard は**モデルにもGPUにも依存しません**。検査は文字列
 
 ```bash
 $ python3 -m unittest discover -s tests -v
-Ran 63 tests in 0.26s
+Ran 64 tests in 0.26s
 OK
 ```
 

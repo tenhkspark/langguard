@@ -2,6 +2,7 @@
 
 LITELLM = """# LiteLLM（ゲートウェイ）の入口フックとして使う
 # 1) このディレクトリをゲートウェイの近くに置き、ゲートウェイ側に薄い包みを作る
+# 既に同名のファイルがある場合は中身を確認してから置き換える（上書きされる）
 cat > langguard_hook.py <<'PY'
 import os, sys
 HOME = os.environ.get("LANGGUARD_HOME") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "langguard")
@@ -51,10 +52,10 @@ python3 path/to/langguard/langguard.py check $files --quiet || {
 }
 """
 
-HERMES = """# AI エージェントの席（Hermes など、SOUL や system を持つハーネス）
-# その席の system プロンプト（Hermes なら SOUL.md、Claude Code なら CLAUDE.md）に次の1行を足す。
-# 席のセッションにだけ効く。
-# 全ハーネスに効かせたいなら LiteLLM の入口フック（snippet litellm）を使う。
+HERMES = """# AI エージェントの席（Hermes など、system を持つハーネス）
+# その席の system プロンプト（Hermes なら SOUL.md など、system として読まれる場所）に次の1行を足す。
+# 注意: AGENTS.md / CLAUDE.md などのルールファイルに書いても、生成の言語は変わらない（実測）。
+# 席のセッションにだけ効く。全ハーネスに効かせたいならゲートウェイの入口フック（snippet litellm）。
 """
 
 
@@ -72,6 +73,10 @@ jobs:
         with:
           python-version: "3.12"
       - name: langguard
+        env:
+          # 較正した語は既定で ~/.hermes/... にあり CI には無い。
+          # リポジトリにプロファイルを置いた場合だけ、そのパスを指す（例: .langguard-profile）。
+          LANGGUARD_PROFILE: ""
         run: |
           git clone --depth 1 --branch v0.3.0 https://github.com/tenhkspark/langguard.git /tmp/langguard
           python3 /tmp/langguard/langguard.py check . --quiet
@@ -82,12 +87,12 @@ CLIENT = """# クライアント側の出口（非ストリーミング）。Her
 from langguard import SYSTEM_LINE, check
 
 def ask(client, model, messages, **kw):
-    resp = client.chat.completions.create(model=model, messages=messages, **kw)
+    resp = client.chat.completions.create(model=model, messages=messages, stream=False, **kw)
     text = resp.choices[0].message.content or ""
     if check(text).verdict != "FAIL":
         return text
     retry = [{"role": "system", "content": SYSTEM_LINE}] + list(messages)
-    resp = client.chat.completions.create(model=model, messages=retry, **kw)
+    resp = client.chat.completions.create(model=model, messages=retry, stream=False, **kw)
     return resp.choices[0].message.content or text
 """
 
