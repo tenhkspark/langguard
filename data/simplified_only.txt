@@ -1,7 +1,7 @@
 # langguard: 日本語の表記で使わない簡体字（1行1字）
 # 出所: OpenCC STCharacters.txt（Apache-2.0, https://github.com/BYVoid/OpenCC）から導出。
 #   簡体形が繁体形と異なる BMP の字を抽出し、常用漢字2136字と、日本語でも使う常用外字
-#   （俣 凭 剥 嘘 彦 掴 晒 遥 洒）を除いた。帰属は NOTICE.md。
+#   （俣 凭 剥 厨 嘘 彦 掴 晒 遥 洒）を除いた。帰属は NOTICE.md。
 # 作り直すには: python3 rebuild_data.py
 专
 业
@@ -161,7 +161,6 @@
 厢
 厣
 厦
-厨
 厩
 厮
 县

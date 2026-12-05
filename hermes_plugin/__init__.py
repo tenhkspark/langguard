@@ -208,11 +208,58 @@ def _line_repairs(lg, text, rep, session_id, model):
     return out
 
 
+def _retry_full_repair(lg, text, rep, session_id, model):
+    """行の直しでも残った時、全体校正をもう1回だけ試す（短い残りを拾う）。"""
+    fixed = _repair(text, model)
+    if not fixed:
+        return None
+    try:
+        after = lg.check(fixed)
+    except Exception:
+        return None
+    if after.verdict == "FAIL":
+        _log(f"retry-not-clean session={session_id} {after.summary()}")
+        return None
+    ratio = len(fixed) / max(len(text), 1)
+    if not (0.8 <= ratio <= 1.25):
+        _log(f"retry-rejected session={session_id} len {len(text)}->{len(fixed)} ({ratio:.2f})")
+        return None
+    _log(f"fixed-retry session={session_id} model={model} {rep.summary()} -> {after.summary()}")
+    return fixed
+
+
+def _fallback_line_repairs(lg, text, rep, session_id, model, started):
+    """全体の校正が部分的・要約・失敗の時、元の文の混入行だけを直して貼り戻す。
+
+    全体校正は文脈を保ちやすいが、長い文や複数行で一部だけ残ることがある。
+    元の文を行単位で直せば、内容を削らずに残りを消せる。行でも直らない時は、
+    時間が残っていれば全体校正をもう1回だけ試す（失敗なら None）。
+    """
+    out = _line_repairs(lg, text, rep, session_id, model)
+    if out is not None:
+        try:
+            after = lg.check(out)
+        except Exception:
+            after = None
+        if after is not None and after.verdict != "FAIL":
+            ratio = len(out) / max(len(text), 1)
+            if 0.8 <= ratio <= 1.25:
+                _log(f"fixed-lines-fallback session={session_id} model={model} {rep.summary()} -> {after.summary()}")
+                return out
+            _log(f"line-fallback-rejected session={session_id} len {len(text)}->{len(out)} ({ratio:.2f})")
+        elif after is not None:
+            _log(f"line-fallback-not-clean session={session_id} {after.summary()}")
+    if time.time() - started < 12:
+        return _retry_full_repair(lg, text, rep, session_id, model)
+    return None
+
+
 def transform_llm_output(response_text: str = "", session_id: str = "", model: str = "",
                          platform: str = "", turn_id: str = "", **_kwargs) -> str | None:
     """Hermes の transform_llm_output。直した本文を返す／触らない時は None。"""
     if os.environ.get("LANGGUARD_PLUGIN_SKIP", "").lower() in ("1", "true", "yes"):
         return None
+    started = time.time()
     if not isinstance(response_text, str) or len(response_text) < 12:
         return None
     try:
@@ -237,19 +284,19 @@ def transform_llm_output(response_text: str = "", session_id: str = "", model: s
     fixed = _repair(response_text, model)
     if not fixed:
         _log(f"repair-failed session={session_id} {rep.summary()}")
-        return None
+        return _fallback_line_repairs(lg, response_text, rep, session_id, model, started)
     try:
         after = lg.check(fixed)
     except Exception:
         after = None
     if after is not None and after.verdict == "FAIL":
         _log(f"repair-not-clean session={session_id} before={rep.weight} after={after.weight}")
-        return None
+        return _fallback_line_repairs(lg, response_text, rep, session_id, model, started)
     # 校正は本文の置き換え。長さが大きく変わるなら要約・切り詰めの事故なので採用しない
     ratio = len(fixed) / max(len(response_text), 1)
     if not (0.8 <= ratio <= 1.25):
         _log(f"repair-rejected session={session_id} len {len(response_text)}->{len(fixed)} ({ratio:.2f})")
-        return None
+        return _fallback_line_repairs(lg, response_text, rep, session_id, model, started)
     _log(f"fixed session={session_id} model={model} {rep.summary()} -> {after.summary() if after else 'n/a'}")
     return fixed
 

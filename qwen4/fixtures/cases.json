@@ -20,6 +20,11 @@
     "expect": "PASS"
   },
   {
+    "name": "kitchen",
+    "text": "厨房で料理をする。",
+    "expect": "PASS"
+  },
+  {
     "name": "traditional_zh",
     "text": "我們是日本人です。これは検出対象外です。",
     "expect": "PASS"

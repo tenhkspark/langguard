@@ -34,7 +34,7 @@
 
 ```bash
 python3 langguard.py table                  # 字表が読めること（約2,400字）
-python3 -m unittest discover -s tests -v    # テスト一式（71件）
+python3 -m unittest discover -s tests -v    # テスト一式（75件）
 python3 langguard.py text "わたしは入口で检查します。这个问题很重要。"   # 終了コード1が期待値（0なら何かおかしい）
 python3 bench.py --assert                   # 速度の限界検査（通らなくても、まず変更前後を比べる）
 ```
@@ -92,7 +92,7 @@ python3 bench.py --assert                   # 速度の限界検査（通らな�
 - **見本を見ずに語を足さない**（`tune`/`calibrate` の候補は混入の行からしか出ない）。
 - **プロファイルは10語以下**を目安。増えすぎたら、そのモデルを日本語の主力にしない（入口と出口の検査だけにして、日本語の用途は別のモデルに任せる）。
 - 字形の問題（簡体字）は語を足さずに字表が見つける。`profile add-char` より先に `check` の結果を見る。
-- **Qwen4-35B-A3B は Qwen4 パック。** `qwen4/profile.conf`（10語＋`fail_hits 1`）を指す。既定3点では1字の簡体字がWARN止まりで、HermesプラグインはFAILしか直さない。1字を `word` として足さない。思考は high/xhigh でも可、`max_tokens` は4096以上（1800では本文が空）。実測と限界は `docs/qwen4-35b.md`。
+- **Qwen4-35B-A3B は Qwen4 パック。** `qwen4/profile.conf`（10語＋`fail_hits 1`）を指す。既定3点では1字の簡体字がWARN止まりで、HermesプラグインはFAILしか直さない。1字を `word` として足さない。思考は high/xhigh でも可、`max_tokens` は4096以上（コード・長文は8192以上、1800では本文が空）。実測と限界は `docs/qwen4-35b.md`。
 
 ### Qwen4 パック（Qwen4 の時に間違えないための規則）
 
@@ -103,7 +103,7 @@ Qwen4 の依頼では、次を守る。
 - **1字の簡体字を語として足さない**。字表が見つける。語を足すのは2字以上の中国語の語だけ（二重計上を避ける）。
 - **本番プロファイルは全モデル共有**: `~/.hermes/langguard-profile.txt` に入れると、同じゲートウェイの全モデルが strict になる。入れる前にユーザーに確認する。CLI/CI は `LANGGUARD_PROFILE` で影響を限定できる。
 - **反映の違い**: プロファイル変更は即時（プラグインは毎回読む）。langguard 本体のコード変更はゲートウェイ再起動。
-- **思考設定**: high/xhigh で使うなら `max_tokens` 4096以上（1800では本文が空、実測19/300）。off/low は速度優先のとき。公式は `off` / `low` / `high`（既定）/ `xhigh` の4つ。
+- **思考設定**: high/xhigh で使うなら `max_tokens` 4096以上（コード・長文は8192以上。1800では本文が空、実測19/300）。off/low は速度優先のとき。公式は `off` / `low` / `high`（既定）/ `xhigh` の4つ。
 - **報告に限界を書く**: 繁体字は対象外、コードブロックは既定で走査しない、12字未満はプラグインが触らない。
 
 ## 4. 判定の読み方
@@ -167,7 +167,7 @@ hermes plugins list | grep langguard
 - `litellm_hook.py` — LiteLLM の pre-call。`hermes_plugin/` — Hermes の出口。
 - `qwen4/` — Qwen4 パック（`profile.conf`・`verify.sh`・`fixtures/`・`README.md`）。
 - `bench.py` — 速度。`snippets.py` — 雛形。`data/simplified_only.txt` — 字表。`rebuild_data.py` — 再生成（要ネットワーク）。
-- `tests/` — 71件。触ったら必ず通す。
+- `tests/` — 75件。触ったら必ず通す。
 
 ## 12. 検証の合格条件
 

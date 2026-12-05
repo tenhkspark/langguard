@@ -46,6 +46,11 @@ class TableTest(unittest.TestCase):
         for cn in "这个问题时说对们还为过从给让":
             self.assertIn(cn, TABLE, f"簡体字 {cn} が表に無い")
 
+    def test_kitchen_kanji_is_japanese(self):
+        # 厨房の「厨」は日本語。簡体字として扱わない（誤検出の回帰）
+        self.assertNotIn("厨", TABLE)
+        self.assertEqual(check("厨房で料理をする。", use_profile=False).verdict, "PASS")
+
 
 class FastPathTest(unittest.TestCase):
     """清浄な文は1パスで抜ける（cjk=-1）。混入があれば今までの経路と同じ判定。"""

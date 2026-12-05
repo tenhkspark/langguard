@@ -49,11 +49,42 @@ class PluginTest(unittest.TestCase):
 
     def test_bad_length_ratio_is_rejected(self):
         plugin._repair = lambda text, model="": "短い。"  # 要約事故を模す
+        plugin._repair_line = lambda s, model="": None
         bad = "手に入ったのは模型です。PHOTONそのもの也不是、ましてPhotonInferではありません。"
         self.assertIsNone(plugin.transform_llm_output(response_text=bad, session_id="t"))
 
+    def test_short_summary_full_repair_falls_back_to_lines(self):
+        plugin._repair = lambda text, model="": "短い。"
+        bad = "模型です。そのもの也不是、ましてではありません。"
+        out = plugin.transform_llm_output(response_text=bad, session_id="t")
+        self.assertIsNotNone(out)
+        self.assertNotIn("也不是", out)
+
+    def test_partial_full_repair_falls_back_to_lines(self):
+        plugin._repair = lambda text, model="": text  # 直しきれない
+        bad = "模型です。そのもの也不是、ましてではありません。"
+        out = plugin.transform_llm_output(response_text=bad, session_id="t")
+        self.assertIsNotNone(out)
+        self.assertNotIn("也不是", out)
+
+    def test_line_failure_retries_full_repair(self):
+        calls = {"n": 0}
+
+        def repair(text, model=""):
+            calls["n"] += 1
+            return text if calls["n"] == 1 else _fix(text)
+
+        plugin._repair = repair
+        plugin._repair_line = lambda s, model="": None
+        bad = "模型です。そのもの也不是、ましてではありません。"
+        out = plugin.transform_llm_output(response_text=bad, session_id="t")
+        self.assertIsNotNone(out)
+        self.assertNotIn("也不是", out)
+        self.assertEqual(calls["n"], 2)
+
     def test_repair_failure_keeps_original(self):
         plugin._repair = lambda text, model="": None
+        plugin._repair_line = lambda s, model="": None
         bad = "模型です。そのもの也不是、ましてではありません。"
         self.assertIsNone(plugin.transform_llm_output(response_text=bad, session_id="t"))
 
