@@ -1,6 +1,6 @@
 # Qwen4 35B A3B 向けの使い方（2026-12-05 実測）
 
-対象: `Qwen/Qwen4-35B-A3B`（Tessera・spark1:8100・1M文脈）。langguard 0.4.0 で追加した専用プロファイルと、実測にもとづく推奨設定。
+対象: 公式重み `Qwen/Qwen4-35B-A3B`（Apache-2.0、2026-12-04 取得、`SOURCE.txt`。Tessera・spark1:8100・1M文脈）。langguard 0.4.0 で追加した専用プロファイルと、実測にもとづく推奨設定。
 
 ## 結論
 
