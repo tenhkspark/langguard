@@ -6,7 +6,7 @@
 
 - Qwen4 の混入は **1字の簡体字**が主。既定の `--fail-hits 3` では「注意（WARN）」止まりで、Hermes の出口プラグインは FAIL しか直さない。
 - 推奨は **`qwen4/profile.conf`**（`fail_hits 1` 同梱）。これを指すだけで1字で FAIL。`LANGGUARD_FAIL_HITS` を別に置いてもよい（環境変数が優先）。
-- コーパス生成（失敗を洗い出す時）は **off か low**。日常利用は high/max でもよく、その場合は `max_tokens` 4096以上（1800では reasoning が全部食って本文が空、300本中19本）。
+- コーパス生成（失敗を洗い出す時）は **off か low**。日常利用は high/xhigh でもよく、その場合は `max_tokens` 4096以上（1800では reasoning が全部食って本文が空、300本中19本）。公式は off/low/high（既定）/xhigh の4つで、実測は off/low/high の3つ。xhigh は未測。この環境の tesserax は `max` も受け付けるが、モデルカードの正式値ではない。
 - 900本の実測: 既定で FAIL 51 / WARN 110。strict にすると **161本すべて FAIL（WARN 0）**。ホールドアウトは 6 FAIL + 21 WARN → **27 FAIL**。
 
 ## 使い方

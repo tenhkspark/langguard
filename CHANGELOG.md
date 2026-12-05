@@ -6,7 +6,7 @@ Qwen4 パックとして配布物を整理。
 
 - `qwen4/`: `profile.conf`（旧 `profiles/qwen4-35b.conf`）、`README.md`（AIエージェント向けチェックリスト）、`verify.sh`、`fixtures/cases.json`。
 - `bash qwen4/verify.sh`: プロファイル・固定ケース・strict の由来（プロファイルなしでは WARN）をネットワークなしで検査。
-- AGENTS/README/docs: Qwen4 の時にエージェントが間違えないための規則（strict はプロファイル由来、1字を語にしない、本番プロファイルは全モデル共有、コード変更だけ再起動、思考は high/max も可で max_tokens 4096以上、限界）。
+- AGENTS/README/docs: Qwen4 の時にエージェントが間違えないための規則（strict はプロファイル由来、1字を語にしない、本番プロファイルは全モデル共有、コード変更だけ再起動、思考は high/xhigh も可で max_tokens 4096以上、限界）。
 - ライブ確認: 1字の簡体字→修復、プロファイル語→修復、日本語の漢字→誤検出0、繁体字は対象外。
 - 試験: パックのケースを追加（71件）。
 
