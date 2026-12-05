@@ -234,6 +234,13 @@ def check(text: str, *, table: "frozenset | None" = None, extra_shared=(), fail_
           extra_words=(), extra_chars=(), allow_words=(), allow_chars=(),
           use_profile: bool = True) -> Report:
     """テキスト1本を検査する。"""
+    if fail_hits == DEFAULT_FAIL_HITS:
+        _env = os.environ.get("LANGGUARD_FAIL_HITS")
+        if _env:
+            try:
+                fail_hits = int(_env)
+            except ValueError:
+                pass
     if use_profile and not (extra_words or extra_chars or allow_words or allow_chars):
         _pw, _pc, _pa, _pac = _apply_profile(_default_profile())
         extra_words, extra_chars, allow_words, allow_chars = _pw, _pc, _pa, _pac

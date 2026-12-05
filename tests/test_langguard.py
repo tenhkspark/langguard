@@ -8,6 +8,9 @@ import unittest
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
+# 試験は利用者のプロファイルを読まない（~/.hermes/langguard-profile.txt に依存しない）
+import tempfile  # noqa: E402
+os.environ["LANGGUARD_PROFILE"] = os.path.join(tempfile.mkdtemp(prefix="langguard-test-"), "absent.txt")
 
 from langguard import TABLE, check  # noqa: E402
 
@@ -46,7 +49,6 @@ class TableTest(unittest.TestCase):
 
 class FastPathTest(unittest.TestCase):
     """清浄な文は1パスで抜ける（cjk=-1）。混入があれば今までの経路と同じ判定。"""
-
     def test_clean_text_takes_fast_path(self):
         r = check("今日は会議がありました。資料は昨日作りました。")
         self.assertEqual(r.verdict, "PASS")
@@ -60,6 +62,29 @@ class FastPathTest(unittest.TestCase):
     def test_fast_path_is_disabled_with_extra_chars(self):
         r = check("今日は会議でした。", extra_chars=("議",))
         self.assertEqual(r.cjk, -1 if r.hits == 0 else r.cjk)
+
+
+class FailHitsEnvTest(unittest.TestCase):
+    """LANGGUARD_FAIL_HITS で弱い証拠のしきい値を環境から変えられる（既定は3）。"""
+
+    def test_env_lifts_single_hit_to_fail(self):
+        old = os.environ.get("LANGGUARD_FAIL_HITS")
+        os.environ["LANGGUARD_FAIL_HITS"] = "1"
+        try:
+            self.assertEqual(check("この文は检查だけです。").verdict, "FAIL")
+        finally:
+            if old is None:
+                os.environ.pop("LANGGUARD_FAIL_HITS", None)
+            else:
+                os.environ["LANGGUARD_FAIL_HITS"] = old
+
+    def test_default_stays_warn(self):
+        old = os.environ.pop("LANGGUARD_FAIL_HITS", None)
+        try:
+            self.assertEqual(check("この文は检查だけです。").verdict, "WARN")
+        finally:
+            if old is not None:
+                os.environ["LANGGUARD_FAIL_HITS"] = old
 
 
 class VerdictTest(unittest.TestCase):

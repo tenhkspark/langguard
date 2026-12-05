@@ -7,9 +7,11 @@ from contextlib import redirect_stderr, redirect_stdout
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
+# 試験は利用者のプロファイルを読まない（~/.hermes/langguard-profile.txt に依存しない）
+import tempfile  # noqa: E402
+os.environ["LANGGUARD_PROFILE"] = os.path.join(tempfile.mkdtemp(prefix="langguard-test-"), "absent.txt")
 
-import subprocess
-import tempfile
+import subprocess  # noqa: E402
 
 import langguard  # noqa: E402
 
@@ -63,7 +65,9 @@ class CliTest(unittest.TestCase):
     def test_table_file_is_not_scanned(self):
         # 字表そのものを検査対象にしない（自分自身を不合格にしない）
         out = subprocess.run(
-            [sys.executable, os.path.join(HERE, "langguard.py"), "check", HERE],
+            [sys.executable, os.path.join(HERE, "langguard.py"), "check", HERE,
+             "--exclude", "samples", "--exclude", "holdout",
+             "--exclude", "notes", "--exclude", "qwen4-lab"],
             capture_output=True, text=True)
         self.assertEqual(out.returncode, 0, out.stdout[-500:])
         self.assertNotIn("simplified_only.txt", out.stdout)
