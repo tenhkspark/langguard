@@ -102,7 +102,7 @@ word      count  samples  cats
 - プロファイルだけ（strict なし）: ホールドアウト 7 FAIL / 20 WARN。**単独の効果は小さい**。strict と併用する。
 - ライブ確認（2026-12-05 15:50、`qwen4-lab/live_test.py`）: 混入のない文=変更なし、1字の簡体字=修復（検査）、プロファイル語=修復（報告）、日本語の漢字=変更なし、繁体字=対象外、12字未満=プラグインは触らない。
 - `bash qwen4/verify.sh` が同じ判定をネットワークなしで再現する。
-- `python3 -m unittest discover -s tests` と `python3 bench.py --assert` が通ること（75件）。
+- `python3 -m unittest discover -s tests` と `python3 bench.py --assert` が通ること（77件）。
 
 ## 限界
 

@@ -81,25 +81,55 @@ REPAIR_SYSTEM = (
 )
 
 
+_MODEL_IDS: dict[str, list[str]] = {}
+
+
+def _model_ids(base: str) -> list[str]:
+    """板の /v1/models を読む（5秒・キャッシュ）。読めなければ空。"""
+    key = base.rstrip("/")
+    if key in _MODEL_IDS:
+        return _MODEL_IDS[key]
+    try:
+        with urllib.request.urlopen(key + "/models", timeout=5) as r:
+            data = json.loads(r.read().decode("utf-8"))
+        ids = [str(m.get("id")) for m in (data.get("data") or []) if m.get("id")]
+    except Exception:
+        ids = []
+    _MODEL_IDS[key] = ids
+    return ids
+
+
 def _pick_model(base: str) -> str:
     """モデル名が渡されなかった時は、ゲートウェイの /v1/models の先頭を使う。"""
-    cached = getattr(_pick_model, "_cached", None)
-    if cached:
-        return cached
-    try:
-        with urllib.request.urlopen(base.rstrip("/") + "/models", timeout=5) as r:
-            data = json.loads(r.read().decode("utf-8"))
-        name = (data.get("data") or [{}])[0].get("id") or ""
-    except Exception:
-        name = ""
-    _pick_model._cached = name          # type: ignore[attr-defined]
-    return name
+    ids = _model_ids(base)
+    return ids[0] if ids else ""
+
+
+def _resolve_repair_model(base: str, requested: str) -> str:
+    """修復に使うモデル名を決める。
+
+    環境変数が最優先。なければターンのモデルが板にあるか確認し、無ければ
+    chat-api → deepseek-v4.1-flash → 先頭 の順に、板にある名前へ寄せる。
+    DeepSeek API の `deepseek-flash` のような「板に無い名前」で 400 になるのを防ぐ。
+    """
+    explicit = os.environ.get("LANGGUARD_REPAIR_MODEL")
+    if explicit:
+        return explicit
+    ids = _model_ids(base)
+    if not ids:
+        return requested or ""
+    if requested and requested in ids:
+        return requested
+    for candidate in ("chat-api", "deepseek-v4.1-flash", "DeepSeek V4.1 Flash 1017"):
+        if candidate in ids:
+            return candidate
+    return ids[0]
 
 
 def _post_chat(system: str, user: str, max_tokens: int, timeout: int, model: str) -> str | None:
     """校正用の1往復（両方の直し方で共通）。失敗は None。"""
     base = (os.environ.get("LANGGUARD_REPAIR_BASE") or "http://127.0.0.1:4000/v1").rstrip("/")
-    model = os.environ.get("LANGGUARD_REPAIR_MODEL") or model or _pick_model(base)
+    model = _resolve_repair_model(base, model)
     body = {
         "model": model,
         "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],

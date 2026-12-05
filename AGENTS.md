@@ -34,7 +34,7 @@
 
 ```bash
 python3 langguard.py table                  # 字表が読めること（約2,400字）
-python3 -m unittest discover -s tests -v    # テスト一式（75件）
+python3 -m unittest discover -s tests -v    # テスト一式（77件）
 python3 langguard.py text "わたしは入口で检查します。这个问题很重要。"   # 終了コード1が期待値（0なら何かおかしい）
 python3 bench.py --assert                   # 速度の限界検査（通らなくても、まず変更前後を比べる）
 ```
@@ -167,7 +167,7 @@ hermes plugins list | grep langguard
 - `litellm_hook.py` — LiteLLM の pre-call。`hermes_plugin/` — Hermes の出口。
 - `qwen4/` — Qwen4 パック（`profile.conf`・`verify.sh`・`fixtures/`・`README.md`）。
 - `bench.py` — 速度。`snippets.py` — 雛形。`data/simplified_only.txt` — 字表。`rebuild_data.py` — 再生成（要ネットワーク）。
-- `tests/` — 75件。触ったら必ず通す。
+- `tests/` — 77件。触ったら必ず通す。
 
 ## 12. 検証の合格条件
 

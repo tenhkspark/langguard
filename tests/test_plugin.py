@@ -82,6 +82,32 @@ class PluginTest(unittest.TestCase):
         self.assertNotIn("也不是", out)
         self.assertEqual(calls["n"], 2)
 
+    def test_repair_model_keeps_valid_turn_model(self):
+        orig = plugin._model_ids
+        old = os.environ.pop("LANGGUARD_REPAIR_MODEL", None)
+        plugin._model_ids = lambda base: ["qwen4-35b-a3b", "chat-api"]
+        try:
+            self.assertEqual(
+                plugin._resolve_repair_model("http://127.0.0.1:4000/v1", "qwen4-35b-a3b"),
+                "qwen4-35b-a3b")
+        finally:
+            plugin._model_ids = orig
+            if old is not None:
+                os.environ["LANGGUARD_REPAIR_MODEL"] = old
+
+    def test_repair_model_falls_back_when_turn_model_unknown(self):
+        orig = plugin._model_ids
+        old = os.environ.pop("LANGGUARD_REPAIR_MODEL", None)
+        plugin._model_ids = lambda base: ["chat-api", "qwen4-35b-a3b"]
+        try:
+            self.assertEqual(
+                plugin._resolve_repair_model("http://127.0.0.1:4000/v1", "deepseek-flash"),
+                "chat-api")
+        finally:
+            plugin._model_ids = orig
+            if old is not None:
+                os.environ["LANGGUARD_REPAIR_MODEL"] = old
+
     def test_repair_failure_keeps_original(self):
         plugin._repair = lambda text, model="": None
         plugin._repair_line = lambda s, model="": None
