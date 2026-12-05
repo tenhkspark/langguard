@@ -48,6 +48,12 @@ class Qwen4ProfileTest(unittest.TestCase):
         r = check("今日は会議がありました。資料は昨日作りました。")
         self.assertEqual(r.verdict, "PASS")
 
+    def test_fail_hits_directive_without_env(self):
+        # プロファイルの fail_hits 1 だけで strict になる（環境変数なし）
+        os.environ.pop("LANGGUARD_FAIL_HITS", None)
+        r = check("この文は检查だけです。")
+        self.assertEqual(r.verdict, "FAIL")
+
 
 if __name__ == "__main__":
     unittest.main()

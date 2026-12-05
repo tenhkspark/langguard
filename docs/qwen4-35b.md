@@ -5,7 +5,7 @@
 ## 結論
 
 - Qwen4 の混入は **1字の簡体字**が主。既定の `--fail-hits 3` では「注意（WARN）」止まりで、Hermes の出口プラグインは FAIL しか直さない。
-- 推奨は **`LANGGUARD_FAIL_HITS=1`**（1字で FAIL）＋ `profiles/qwen4-35b.conf`。これで WARN が残らない。
+- 推奨は **`profiles/qwen4-35b.conf`**（`fail_hits 1` 同梱）。これを指すだけで1字で FAIL。`LANGGUARD_FAIL_HITS` を別に置いてもよい（環境変数が優先）。
 - 生成の思考設定は **off か low**。high は `max_tokens 1800` だと reasoning が全部食って本文が空になる（300本中19本）。high を使うなら 4096 以上。
 - 900本の実測: 既定で FAIL 51 / WARN 110。strict にすると **161本すべて FAIL（WARN 0）**。ホールドアウトは 6 FAIL + 21 WARN → **27 FAIL**。
 
@@ -13,12 +13,11 @@
 
 ```sh
 export LANGGUARD_PROFILE=/Users/macmini/wabi/project/langguard/profiles/qwen4-35b.conf
-export LANGGUARD_FAIL_HITS=1
 python3 langguard.py check <path>
 ```
 
-- Hermes の出口プラグインで使う時は、ゲートウェイのプロセス環境に同じ2つを置く（シェルで export しても届かない）。
-- `--fail-hits 1` をコマンドで渡しても同じ。プロファイルだけでは既定の3のままなので、必ず strict を一緒に使う。
+- プロファイルに `fail_hits 1` が入っている（1字で FAIL）。環境変数 `LANGGUARD_FAIL_HITS` を置けばそちらが優先。
+- Hermes の出口プラグインで使う時は、`~/.hermes/langguard-profile.txt` をこのプロファイルにする（プラグインは呼び出しごとに読み直す）。
 
 ## 何が起きるか
 

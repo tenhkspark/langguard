@@ -88,7 +88,7 @@ def load_profile(path: str) -> dict:
         allow_char 这        # 日本語でも使う字（字表から外す）
     値は空白区切りで複数可。
     """
-    prof = {"words": [], "chars": [], "allow": [], "allow_chars": []}
+    prof = {"words": [], "chars": [], "allow": [], "allow_chars": [], "fail_hits": None}
     with open(path, encoding="utf-8") as f:
         for line in f:
             line = line.split("#", 1)[0].strip()
@@ -104,6 +104,11 @@ def load_profile(path: str) -> dict:
                 prof["allow"].extend(vals)
             elif key == "allow_char":
                 prof["allow_chars"].extend(vals)
+            elif key == "fail_hits":
+                try:
+                    prof["fail_hits"] = int(vals[0])
+                except (IndexError, ValueError):
+                    pass
     return prof
 
 
@@ -241,6 +246,10 @@ def check(text: str, *, table: "frozenset | None" = None, extra_shared=(), fail_
                 fail_hits = int(_env)
             except ValueError:
                 pass
+        elif use_profile and not (extra_words or extra_chars or allow_words or allow_chars):
+            _pf = _default_profile().get("fail_hits")
+            if isinstance(_pf, int) and _pf > 0:
+                fail_hits = _pf
     if use_profile and not (extra_words or extra_chars or allow_words or allow_chars):
         _pw, _pc, _pa, _pac = _apply_profile(_default_profile())
         extra_words, extra_chars, allow_words, allow_chars = _pw, _pc, _pa, _pac

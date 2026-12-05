@@ -191,11 +191,10 @@ $ python3 langguard.py text "この文には报告が入っています。"
 
 ### Qwen4 35B A3B 専用（実測・2026-12-05）
 
-Qwen4 は1字の簡体字が単発で混ざり、既定の3点しきい値では WARN 止まりになります。実測にもとづく専用プロファイル `profiles/qwen4-35b.conf` と、1字で FAIL にする `LANGGUARD_FAIL_HITS=1` を用意しました。
+Qwen4 は1字の簡体字が単発で混ざり、既定の3点しきい値では WARN 止まりになります。実測にもとづく専用プロファイル `profiles/qwen4-35b.conf` は、**`fail_hits 1` を同梱**しているので、これを指すだけで1字から FAIL になります。
 
 ```sh
 export LANGGUARD_PROFILE=$PWD/profiles/qwen4-35b.conf
-export LANGGUARD_FAIL_HITS=1
 ```
 
 900本の実測で、既定の FAIL 51 + WARN 110 が strict では161すべて FAIL になります（ホールドアウト 6F+21W→27F、清浄文の誤検出0）。詳細と限界は [`docs/qwen4-35b.md`](docs/qwen4-35b.md)。
