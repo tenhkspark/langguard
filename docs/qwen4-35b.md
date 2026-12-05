@@ -6,7 +6,7 @@
 
 - Qwen4 の混入は **1字の簡体字**が主。既定の `--fail-hits 3` では「注意（WARN）」止まりで、Hermes の出口プラグインは FAIL しか直さない。
 - 推奨は **`qwen4/profile.conf`**（`fail_hits 1` 同梱）。これを指すだけで1字で FAIL。`LANGGUARD_FAIL_HITS` を別に置いてもよい（環境変数が優先）。
-- 生成の思考設定は **off か low**。high は `max_tokens 1800` だと reasoning が全部食って本文が空になる（300本中19本）。high を使うなら 4096 以上。
+- コーパス生成（失敗を洗い出す時）は **off か low**。日常利用は high/max でもよく、その場合は `max_tokens` 4096以上（1800では reasoning が全部食って本文が空、300本中19本）。
 - 900本の実測: 既定で FAIL 51 / WARN 110。strict にすると **161本すべて FAIL（WARN 0）**。ホールドアウトは 6 FAIL + 21 WARN → **27 FAIL**。
 
 ## 使い方
@@ -82,9 +82,9 @@ word      count  samples  cats
 ## 検証
 
 - ホールドアウト（30プロンプト×6＝169本）: 6 FAIL + 21 WARN → **27 FAIL / 0 WARN**。
-- 清浄な日本語20本: 0 → 0（誤検出なし）。
+- 混入のない日本語20本: 0 → 0（誤検出なし）。
 - プロファイルだけ（strict なし）: ホールドアウト 7 FAIL / 20 WARN。**単独の効果は小さい**。strict と併用する。
-- ライブ確認（2026-12-05 15:50、`qwen4-lab/live_test.py`）: 清浄文=変更なし、1字の簡体字=修復（検査）、プロファイル語=修復（報告）、日本語の漢字=変更なし、繁体字=対象外、12字未満=プラグインは触らない。
+- ライブ確認（2026-12-05 15:50、`qwen4-lab/live_test.py`）: 混入のない文=変更なし、1字の簡体字=修復（検査）、プロファイル語=修復（報告）、日本語の漢字=変更なし、繁体字=対象外、12字未満=プラグインは触らない。
 - `bash qwen4/verify.sh` が同じ判定をネットワークなしで再現する。
 - `python3 -m unittest discover -s tests` と `python3 bench.py --assert` が通ること。
 
