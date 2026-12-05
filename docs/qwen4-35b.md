@@ -5,19 +5,20 @@
 ## 結論
 
 - Qwen4 の混入は **1字の簡体字**が主。既定の `--fail-hits 3` では「注意（WARN）」止まりで、Hermes の出口プラグインは FAIL しか直さない。
-- 推奨は **`profiles/qwen4-35b.conf`**（`fail_hits 1` 同梱）。これを指すだけで1字で FAIL。`LANGGUARD_FAIL_HITS` を別に置いてもよい（環境変数が優先）。
+- 推奨は **`qwen4/profile.conf`**（`fail_hits 1` 同梱）。これを指すだけで1字で FAIL。`LANGGUARD_FAIL_HITS` を別に置いてもよい（環境変数が優先）。
 - 生成の思考設定は **off か low**。high は `max_tokens 1800` だと reasoning が全部食って本文が空になる（300本中19本）。high を使うなら 4096 以上。
 - 900本の実測: 既定で FAIL 51 / WARN 110。strict にすると **161本すべて FAIL（WARN 0）**。ホールドアウトは 6 FAIL + 21 WARN → **27 FAIL**。
 
 ## 使い方
 
 ```sh
-export LANGGUARD_PROFILE=/Users/macmini/wabi/project/langguard/profiles/qwen4-35b.conf
+export LANGGUARD_PROFILE=/Users/macmini/wabi/project/langguard/qwen4/profile.conf
 python3 langguard.py check <path>
 ```
 
 - プロファイルに `fail_hits 1` が入っている（1字で FAIL）。環境変数 `LANGGUARD_FAIL_HITS` を置けばそちらが優先。
 - Hermes の出口プラグインで使う時は、`~/.hermes/langguard-profile.txt` をこのプロファイルにする（プラグインは呼び出しごとに読み直す）。
+- パック一式は `qwen4/`。自己検査は `bash qwen4/verify.sh`。AI エージェント向けの注意は `qwen4/README.md`。
 
 ## 何が起きるか
 
@@ -83,6 +84,8 @@ word      count  samples  cats
 - ホールドアウト（30プロンプト×6＝169本）: 6 FAIL + 21 WARN → **27 FAIL / 0 WARN**。
 - 清浄な日本語20本: 0 → 0（誤検出なし）。
 - プロファイルだけ（strict なし）: ホールドアウト 7 FAIL / 20 WARN。**単独の効果は小さい**。strict と併用する。
+- ライブ確認（2026-12-05 15:50、`qwen4-lab/live_test.py`）: 清浄文=変更なし、1字の簡体字=修復（検査）、プロファイル語=修復（報告）、日本語の漢字=変更なし、繁体字=対象外、12字未満=プラグインは触らない。
+- `bash qwen4/verify.sh` が同じ判定をネットワークなしで再現する。
 - `python3 -m unittest discover -s tests` と `python3 bench.py --assert` が通ること。
 
 ## 限界

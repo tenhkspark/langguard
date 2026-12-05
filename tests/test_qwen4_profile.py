@@ -1,20 +1,22 @@
 """Qwen4 専用プロファイルの回帰試験。
 
-profiles/qwen4-35b.conf の各語が、Qwen4 の混じり文を FAIL にし、
+qwen4/profile.conf の各語が、Qwen4 の混じり文を FAIL にし、
 清浄な日本語を壊さないことを確かめる。厳しさは LANGGUARD_FAIL_HITS=1
 （Qwen4 の推奨設定。1字の簡体字も FAIL にする）。
 """
+import json
 import os
 import sys
 import unittest
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
-os.environ.setdefault("LANGGUARD_PROFILE", os.path.join(HERE, "profiles", "qwen4-35b.conf"))
+os.environ.setdefault("LANGGUARD_PROFILE", os.path.join(HERE, "qwen4", "profile.conf"))
 
 from langguard import check  # noqa: E402
 
-PROFILE = os.path.join(HERE, "profiles", "qwen4-35b.conf")
+PROFILE = os.path.join(HERE, "qwen4", "profile.conf")
+CASES = os.path.join(HERE, "qwen4", "fixtures", "cases.json")
 
 
 class Qwen4ProfileTest(unittest.TestCase):
@@ -53,6 +55,11 @@ class Qwen4ProfileTest(unittest.TestCase):
         os.environ.pop("LANGGUARD_FAIL_HITS", None)
         r = check("この文は检查だけです。")
         self.assertEqual(r.verdict, "FAIL")
+
+    def test_pack_cases(self):
+        # 配布パックの固定ケース（qwen4/fixtures/cases.json）が期待どおり
+        for c in json.load(open(CASES, encoding="utf-8")):
+            self.assertEqual(check(c["text"]).verdict, c["expect"], c["name"])
 
 
 if __name__ == "__main__":

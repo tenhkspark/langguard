@@ -8,6 +8,8 @@
 
 **必読（この順、数分）**: この文書 → `README.md`（何をする道具か、a/b/c、限界）→ `python3 langguard.py --help` と `check`/`calibrate`/`profile`/`snippet` の `--help`（引数の正本）。
 
+**Qwen4 の依頼なら、先に `qwen4/README.md`（Qwen4 パック）を読む。** プロファイルと検証が較正済みで、既定の3点では足りない前提が書いてある。
+
 **参照（必要になった時）**: `BENCH.md`（期待する数字）、`CHANGELOG.md`（版の違い）、`snippets.py`・`litellm_hook.py`・`hermes_plugin/__init__.py`・`tests/`（振る舞いの正本）。
 
 - **読んだ証拠を残す**: 作業を始める前に、報告へ1行で書く（例: 「README: a/b/c、`--min-cjk`既定100。`--help`: calibrate は `--apply`/`--profile`。AGENTS: 入口→較正→出口の順」）。書けないなら、まだ読んでいない。
@@ -32,7 +34,7 @@
 
 ```bash
 python3 langguard.py table                  # 字表が読めること（約2,400字）
-python3 -m unittest discover -s tests -v    # テスト一式（64件）
+python3 -m unittest discover -s tests -v    # テスト一式（71件）
 python3 langguard.py text "わたしは入口で检查します。这个问题很重要。"   # 終了コード1が期待値（0なら何かおかしい）
 python3 bench.py --assert                   # 速度の限界検査（通らなくても、まず変更前後を比べる）
 ```
@@ -66,6 +68,8 @@ python3 bench.py --assert                   # 速度の限界検査（通らな�
 
 ## 3. 中国語が多く出るモデルの環境（Qwen4・GLM など）— 追加の較正
 
+**Qwen4（Qwen4-35B-A3B など）なら、先に「Qwen4 パック」を読む**: `qwen4/README.md` → `docs/qwen4-35b.md`。パックは較正済みのプロファイル（`qwen4/profile.conf`、10語＋`fail_hits 1`）と自己検査（`bash qwen4/verify.sh`）を配る。以下の手順は、パックに無いモデル・環境で一から較正する時のもの。
+
 通常の適用（2）と**別の追加手順**（両方やると二重配線になるので、出口はどちらか一度だけ）。判断は数字で行う。
 
 1. **入口を先に配線する**（2-1〜2-4）。配線後に**新しい会話で10〜20往復**を取り、その中から見本を選ぶ。配線前のログだけでは、実際の分布とずれる。
@@ -88,7 +92,19 @@ python3 bench.py --assert                   # 速度の限界検査（通らな�
 - **見本を見ずに語を足さない**（`tune`/`calibrate` の候補は混入の行からしか出ない）。
 - **プロファイルは10語以下**を目安。増えすぎたら、そのモデルを日本語の主力にしない（入口と出口の検査だけにして、日本語の用途は別のモデルに任せる）。
 - 字形の問題（簡体字）は語を足さずに字表が見つける。`profile add-char` より先に `check` の結果を見る。
-- **Qwen4-35B-A3B は専用プロファイル＋strict。** `profiles/qwen4-35b.conf` と `LANGGUARD_FAIL_HITS=1` を一緒に使う。1字の簡体字は既定3点ではWARN止まりで、HermesプラグインはFAILしか直さない。実測と限界は `docs/qwen4-35b.md`。
+- **Qwen4-35B-A3B は Qwen4 パック。** `qwen4/profile.conf`（10語＋`fail_hits 1`）を指す。既定3点では1字の簡体字がWARN止まりで、HermesプラグインはFAILしか直さない。1字を `word` として足さない。思考は off/low、high は4096以上。実測と限界は `docs/qwen4-35b.md`。
+
+### Qwen4 パック（Qwen4 の時に間違えないための規則）
+
+Qwen4 の依頼では、次を守る。
+
+- 最初に `qwen4/README.md` と `docs/qwen4-35b.md` を読み、`bash qwen4/verify.sh` が通ることを確かめる。
+- **strict はプロファイル由来**: `qwen4/profile.conf` に `fail_hits 1` が入っている。`LANGGUARD_FAIL_HITS` は不要（あれば優先）。strict なしで「直った」と報告しない（1字は WARN のまま）。
+- **1字の簡体字を語として足さない**。字表が見つける。語を足すのは2字以上の中国語の語だけ（二重計上を避ける）。
+- **本番プロファイルは全モデル共有**: `~/.hermes/langguard-profile.txt` に入れると、同じゲートウェイの全モデルが strict になる。入れる前にユーザーに確認する。CLI/CI は `LANGGUARD_PROFILE` で影響を限定できる。
+- **反映の違い**: プロファイル変更は即時（プラグインは毎回読む）。langguard 本体のコード変更はゲートウェイ再起動。
+- **思考設定**: 通常は off か low。high は `max_tokens` 1800 で本文が空になる（実測19/300）。使うなら4096以上。
+- **報告に限界を書く**: 繁体字は対象外、コードブロックは既定で走査しない、12字未満はプラグインが触らない。
 
 ## 4. 判定の読み方
 
@@ -135,7 +151,7 @@ hermes plugins list | grep langguard
 
 ## 9. 人の判断が要る操作（先に聞く）
 
-次は**実行する前に**利用者へ1つだけ具体的に聞く: ゲートウェイの再起動／本番プロファイルへの追加／プラグインの有効化／CI への追加／利用者の文書の一括書き換え／LiteLLM の設定変更。
+次は**実行する前に**利用者へ1つだけ具体的に聞く: ゲートウェイの再起動／本番プロファイルへの追加（Qwen4 の strict は全モデルに影響）／プラグインの有効化／CI への追加／利用者の文書の一括書き換え／LiteLLM の設定変更。
 
 ## 10. やってはいけないこと
 
@@ -149,8 +165,9 @@ hermes plugins list | grep langguard
 
 - `langguard.py` — `check`、入口（`inject_language_line`/`SYSTEM_LINE`）、CLI、`calibrate`。
 - `litellm_hook.py` — LiteLLM の pre-call。`hermes_plugin/` — Hermes の出口。
+- `qwen4/` — Qwen4 パック（`profile.conf`・`verify.sh`・`fixtures/`・`README.md`）。
 - `bench.py` — 速度。`snippets.py` — 雛形。`data/simplified_only.txt` — 字表。`rebuild_data.py` — 再生成（要ネットワーク）。
-- `tests/` — 64件。触ったら必ず通す。
+- `tests/` — 71件。触ったら必ず通す。
 
 ## 12. 検証の合格条件
 
@@ -158,4 +175,5 @@ hermes plugins list | grep langguard
 - 入口: 同じ1往復の `prompt_tokens` が増え、本文が返り、ゲートウェイのログに `[langguard] injected` が出る。
 - 出口: 手元の日本語文書で、不合格が「本当に他言語が混ざっている箇所」だけ（引用が多いなら `--ignore-quoted`）。
 - 較正: ホールドアウトで検出が強くなり、正常な日本語の不合格が増えていない。
+- Qwen4 を触ったら `bash qwen4/verify.sh` が通る。
 - 報告に「読んだ証拠」の1行と、環境の判定（5点）と、変えた差分（あれば）が入っている。

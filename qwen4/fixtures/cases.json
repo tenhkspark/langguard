@@ -1,0 +1,27 @@
+[
+  {
+    "name": "clean",
+    "text": "今日は会議がありました。資料は昨日作りました。",
+    "expect": "PASS"
+  },
+  {
+    "name": "one_simplified_char",
+    "text": "この文は检查だけです。あとは普通の日本語です。",
+    "expect": "FAIL"
+  },
+  {
+    "name": "profile_word",
+    "text": "この結論は报告の通りです。あとは普通の日本語です。",
+    "expect": "FAIL"
+  },
+  {
+    "name": "japanese_kanji",
+    "text": "この間、設計を見直しました。時々テストします。",
+    "expect": "PASS"
+  },
+  {
+    "name": "traditional_zh",
+    "text": "我們是日本人です。これは検出対象外です。",
+    "expect": "PASS"
+  }
+]

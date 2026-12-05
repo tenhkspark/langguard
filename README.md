@@ -189,15 +189,16 @@ $ python3 langguard.py text "この文には报告が入っています。"
 - `tune` は「混入のあった行」からしか候補を拾わず、さらに**簡体字か中国語の約物を含む候補だけ**を出します（日本語の語は出しません）。日本語でも使う字だけで書かれた中国語（`也不是` の `也` など）は候補に出ないので、`add-word` で手で足してください。
 - 面倒な場合は `calibrate samples/ --apply` で「候補を出す→足す→前後の判定を測る」を1回で行えます（書き換える前に、まず `--apply` 無しで候補を見る）。AI エージェントに任せる場合の手順は [`AGENTS.md`](AGENTS.md) の「中国語が多く出るモデルの環境」に、そのまま実行できる形で書いてあります。
 
-### Qwen4 35B A3B 専用（実測・2026-12-05）
+### Qwen4 35B A3B パック（実測・2026-12-05）
 
-Qwen4 は1字の簡体字が単発で混ざり、既定の3点しきい値では WARN 止まりになります。実測にもとづく専用プロファイル `profiles/qwen4-35b.conf` は、**`fail_hits 1` を同梱**しているので、これを指すだけで1字から FAIL になります。
+Qwen4 は1字の簡体字が単発で混ざり、既定の3点しきい値では WARN 止まりになります。実測にもとづく **Qwen4 パック**を `qwen4/` に置きました。プロファイルは `fail_hits 1` を同梱しているので、これを指すだけで1字から FAIL になります。
 
 ```sh
-export LANGGUARD_PROFILE=$PWD/profiles/qwen4-35b.conf
+export LANGGUARD_PROFILE=$PWD/qwen4/profile.conf
+bash qwen4/verify.sh
 ```
 
-900本の実測で、既定の FAIL 51 + WARN 110 が strict では161すべて FAIL になります（ホールドアウト 6F+21W→27F、清浄文の誤検出0）。詳細と限界は [`docs/qwen4-35b.md`](docs/qwen4-35b.md)。
+パックの説明と AI エージェント向けの注意は [`qwen4/README.md`](qwen4/README.md)、実測と限界は [`docs/qwen4-35b.md`](docs/qwen4-35b.md)。本番プロファイル（`~/.hermes/langguard-profile.txt`）は全モデルで共有されるので、strict を全体にかけるかはユーザーに確認してください。
 
 ## AI エージェントに任せる場合
 
@@ -262,7 +263,7 @@ langguard は**モデルにもGPUにも依存しません**。検査は文字列
 
 ```bash
 $ python3 -m unittest discover -s tests -v
-Ran 64 tests in 0.26s
+Ran 71 tests in 0.26s
 OK
 ```
 
