@@ -12,7 +12,7 @@
 ## 使い方
 
 ```sh
-export LANGGUARD_PROFILE=/Users/macmini/wabi/project/langguard/qwen4/profile.conf
+export LANGGUARD_PROFILE=/path/to/langguard/qwen4/profile.conf
 python3 langguard.py check <path>
 ```
 
