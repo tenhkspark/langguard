@@ -78,10 +78,11 @@ class InjectTest(unittest.TestCase):
             self.assertFalse(inject_language_line(bad))
 
     def test_line_states_the_target_language(self):
-        # 「日本語を書く」を目標として述べる（他言語を名指しで禁じる形にしない）
+        # 2026-12-17: thinking off 用に「推論は英語で」を削り、直す対象を簡体字・中国語に狭めた
         self.assertIn("出力言語: 日本語", SYSTEM_LINE)
         self.assertIn("常用漢字", SYSTEM_LINE)
-        self.assertIn("日本語に直して", SYSTEM_LINE)
+        self.assertIn("簡体字", SYSTEM_LINE)
+        self.assertNotIn("推論は英語", SYSTEM_LINE)
 
 
 if __name__ == "__main__":
