@@ -24,7 +24,7 @@ HOMES = {
     "apollon": Path.home() / ".hermes/profiles/apollon/state.db",
     "daedalus": Path.home() / ".hermes/profiles/daedalus/state.db",
 }
-TSV = Path(__file__).resolve().parents[1] / "logs/langguard-after.tsv"
+TSV = Path("/Users/macmini/wabi/ops/logs/langguard-after.tsv")
 
 
 def _check(text: str) -> str:
