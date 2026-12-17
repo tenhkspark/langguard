@@ -28,18 +28,77 @@ HOMES = {
 }
 
 
-def _check(text: str) -> str:
-    """Return verdict for one text ('PASS'/'WARN'/'FAIL'/'ERR')."""
+def _check_json(text: str) -> dict:
+    """Return the parsed JSON from langguard, or {} on failure."""
     try:
         r = subprocess.run([sys.executable, str(LEG), "text", text, "--json"],
-                           capture_output=True, text=True, timeout=30)
+                           capture_output=True, text=True, timeout=60)
         j = json.loads(r.stdout)
-        v = j.get("verdict")
-        if v is None and isinstance(j, dict) and j:
-            v = next(iter(j.values())).get("verdict")
-        return str(v or "ERR")
+        return j if isinstance(j, dict) else {}
     except Exception:
-        return "ERR"
+        return {}
+
+
+def _check(text: str) -> str:
+    """Return verdict for one text ('PASS'/'WARN'/'FAIL'/'ERR')."""
+    j = _check_json(text)
+    v = j.get("verdict")
+    if v is None and j:
+        v = next(iter(j.values())).get("verdict")
+    return str(v or "ERR")
+
+
+def _summaries(homes: dict, since: float) -> tuple[int, int]:
+    """Compaction summaries only: (n, simplified_total).
+
+    The summary series is separate from the main FAIL rate on purpose: a summary
+    legitimately quotes the profile word list (10 words), which would show up as
+    FAIL words with 0 simplified glyphs. The C (compression aux thinking on)
+    trigger is simplified > 0, so only simplified and n are recorded here.
+    """
+    n = 0
+    simplified = 0
+    for _seat, db in homes.items():
+        if not db.exists():
+            continue
+        try:
+            con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+            rows = list(con.execute(
+                "select content from messages where role='assistant' and content is not null "
+                "and content like '%COMPACTION SUMMARY BELOW%' and timestamp >= ?", (since,)))
+            con.close()
+        except Exception:
+            continue
+        for (c,) in rows:
+            j = _check_json(str(c))
+            if not j:
+                continue
+            n += 1
+            simplified += len(j.get("simplified") or [])
+    return n, simplified
+
+
+def _summaries_lines(homes: dict, since: float) -> list[str]:
+    """One 'YYYY-MM-DDTHH:MM  simplified=N' line per compaction summary in the window."""
+    out = []
+    for _seat, db in homes.items():
+        if not db.exists():
+            continue
+        try:
+            con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+            rows = list(con.execute(
+                "select timestamp, content from messages where role='assistant' and content is not null "
+                "and content like '%COMPACTION SUMMARY BELOW%' and timestamp >= ? order by timestamp", (since,)))
+            con.close()
+        except Exception:
+            continue
+        for ts, c in rows:
+            j = _check_json(str(c))
+            if not j:
+                continue
+            out.append("%s\tsimplified=%d\tn=%d" % (
+                dt.datetime.fromtimestamp(ts).strftime("%Y-%m-%dT%H:%M"), len(j.get("simplified") or []), 1))
+    return out
 
 
 def main() -> int:
@@ -51,6 +110,11 @@ def main() -> int:
                     help="append one TSV line per run to this file (default: none)")
     ap.add_argument("--db", action="append", default=[],
                     help="seat=path of a state.db to scan (repeatable; replaces defaults)")
+    ap.add_argument("--summaries", action="store_true",
+                    help="also report compaction summaries: n and simplified glyphs only "
+                         "(separate series; does NOT change the main FAIL rate)")
+    ap.add_argument("--summaries-out", default=None,
+                    help="append one line per compaction summary (date, simplified, n) to this file")
     a = ap.parse_args()
 
     homes = dict(HOMES)
@@ -89,6 +153,16 @@ def main() -> int:
             f"rate={rate:.1f}% (since {since_s}, {a.hours}h)")
     verdict = "NG" if (n >= 20 and rate > a.thresh) else "OK"
     print(f"{verdict:<4} {line}")
+
+    if a.summaries:
+        sn, ss = _summaries(homes, since)
+        print(f"summaries: n={sn} simplified={ss} (separate series; not in the FAIL rate)")
+        if a.summaries_out:
+            sout = Path(a.summaries_out).expanduser()
+            sout.parent.mkdir(parents=True, exist_ok=True)
+            with sout.open("a", encoding="utf-8") as fh:
+                for ln in _summaries_lines(homes, since):
+                    fh.write(ln + "\n")
 
     if out is not None:
         out.parent.mkdir(parents=True, exist_ok=True)
