@@ -302,7 +302,9 @@ def transform_llm_output(response_text: str = "", session_id: str = "", model: s
         _log(f"check session={session_id} platform={platform} {rep.summary()}")
     if rep.verdict != "FAIL":
         return None
-    if not _looks_japanese(response_text):
+    # 2026-12-17: 仮名が無い純中国語の長文（例: kana 0 / cjk 60）も FAIL なら直す。
+    # 短い純中国語の引用は従来どおり skip（誤って直さない）。apollon 裁定。
+    if not _looks_japanese(response_text) and not (rep.verdict == "FAIL" and rep.cjk >= 30):
         _log(f"skip-not-japanese session={session_id} {rep.summary()}")
         return None
     code_heavy = response_text.count("```") >= 2 or response_text.count("`") >= 12

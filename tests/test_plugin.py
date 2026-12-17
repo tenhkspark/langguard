@@ -118,6 +118,16 @@ class PluginTest(unittest.TestCase):
         zh = "我们在网关的入口处限制语言，这是最重要的。只能说日语，不准用中文的助词。" * 3
         self.assertIsNone(plugin.transform_llm_output(response_text=zh, session_id="t"))
 
+    def test_long_pure_chinese_fail_is_repaired(self):
+        # 2026-12-17: kana 0 / cjk 60 の FAIL（実例 13:54「好——trap 又正确地把…」）は
+        # 長い純中国語なので直す側に回す（apollon 裁定: cjk>=30 の FAIL は skip しない）
+        zh = "好——trap 又正确地把状态恢复回去了。但远程脚本里的一步会先检查这个目录，结果写错了。" * 4
+        calls = []
+        plugin._repair = lambda s, model="": (calls.append(s), s.replace("错", "まる"))[1]
+        plugin._repair_line = lambda s, model="": (calls.append(s), s.replace("错", "まる"))[1]
+        plugin.transform_llm_output(response_text=zh, session_id="t")
+        self.assertGreater(len(calls), 0, "cjk>=30 の FAIL は skip されず repair に回るべき")
+
     # --- 行単位の経路（長い・コード混じり） ---
     def test_long_text_fixes_only_bad_line(self):
         good = "日本語の行です。" * 300
