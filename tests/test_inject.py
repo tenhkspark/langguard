@@ -80,8 +80,8 @@ class InjectTest(unittest.TestCase):
     def test_line_states_the_target_language(self):
         # 2026-12-17: thinking off 用に「推論は英語で」を削り、直す対象を簡体字・中国語に狭めた
         self.assertIn("出力言語: 日本語", SYSTEM_LINE)
-        self.assertIn("常用漢字", SYSTEM_LINE)
         self.assertIn("簡体字", SYSTEM_LINE)
+        self.assertNotIn("常用漢字", SYSTEM_LINE)  # 2026-12-17 apollon: 常用漢字は強すぎるので入れない
         self.assertNotIn("推論は英語", SYSTEM_LINE)
 
 
