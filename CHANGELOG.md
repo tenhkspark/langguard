@@ -6,6 +6,8 @@
 - `SYSTEM_LINE` 改訂（thinking off 向け）: 前項 0.3.2 の「推論は英語で行い、返す本文は日本語に訳してから返す」を削除し、「簡体字や中国語の語彙・言い回しを混ぜない」＋「コード・コマンド・URL・固有名詞は原表記のまま」に整理。
 - `qwen4/profile.conf` をプロファイルの正本にした（`~/.hermes/langguard-profile.txt` は symlink）。テスト 78件。
 - `langguard-after.py` を追加: 直近の assistant 本文（state.db）を検査して合格/不合格の率を出す after 計測。LLM 呼び出しゼロ。wabi の daily-health から毎朝実行（wabi 固有・コマンド表には載せない）。
+  - 引数 `--out`（TSV 追記）・`--db seat=path`（既定の3席を置換）・`--summaries`（圧縮要約の n と simplified 字だけの別系列）・`--summaries-out`（要約1行ずつ）。
+  - 途中の commentary（`tool_calls` 付き assistant メッセージ）は出口プラグインが見ないので、`--split` で `final` と `commentary` に分けた FAIL 率も出す（計測のみ）。
 
 ## 0.4.3 — 2026-12-05
 

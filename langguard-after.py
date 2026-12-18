@@ -115,6 +115,9 @@ def main() -> int:
                          "(separate series; does NOT change the main FAIL rate)")
     ap.add_argument("--summaries-out", default=None,
                     help="append one line per compaction summary (date, simplified, n) to this file")
+    ap.add_argument("--split", action="store_true",
+                    help="also report FAIL rate split into final (no tool_calls) and commentary "
+                         "(tool_calls present; the exit plugin never checks these). Measurement only.")
     a = ap.parse_args()
 
     homes = dict(HOMES)
@@ -129,6 +132,8 @@ def main() -> int:
 
     since = time.time() - a.hours * 3600
     counts = {"PASS": 0, "WARN": 0, "FAIL": 0, "ERR": 0}
+    split = {"final": {"PASS": 0, "WARN": 0, "FAIL": 0, "ERR": 0},
+             "commentary": {"PASS": 0, "WARN": 0, "FAIL": 0, "ERR": 0}}
     n = 0
     for seat, db in homes.items():
         if not db.exists():
@@ -136,15 +141,17 @@ def main() -> int:
         try:
             con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
             rows = list(con.execute(
-                "select content from messages where role='assistant' and content is not null and content != '' "
-                "and timestamp >= ?", (since,)))
+                "select content, tool_calls from messages where role='assistant' and content is not null "
+                "and content != '' and timestamp >= ?", (since,)))
             con.close()
         except Exception:
             continue
-        for (c,) in rows:
+        for c, tc in rows:
             v = _check(str(c))
             counts[v] = counts.get(v, 0) + 1
             n += 1
+            has_tc = tc is not None and str(tc).strip() not in ("", "[]", "null", "None")
+            split["commentary" if has_tc else "final"][v] += 1
 
     fail = counts["FAIL"]
     rate = (fail / n * 100) if n else 0.0
@@ -153,6 +160,13 @@ def main() -> int:
             f"rate={rate:.1f}% (since {since_s}, {a.hours}h)")
     verdict = "NG" if (n >= 20 and rate > a.thresh) else "OK"
     print(f"{verdict:<4} {line}")
+
+    if a.split:
+        for kind in ("final", "commentary"):
+            k = split[kind]
+            kn = k["PASS"] + k["WARN"] + k["FAIL"] + k["ERR"]
+            kr = (k["FAIL"] / kn * 100) if kn else 0.0
+            print(f"  {kind}: n={kn} PASS={k['PASS']} FAIL={k['FAIL']} WARN={k['WARN']} rate={kr:.1f}%")
 
     if a.summaries:
         sn, ss = _summaries(homes, since)
